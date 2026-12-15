@@ -508,7 +508,7 @@ function claimAdventDay(d) {
 }
 
 function renderProfileInv() {
-    const list = document.getElementById('profile-inv-list');
+    const list = document.getElementById('profile-inv-grid');
     list.innerHTML = inventory.length === 0
         ? '<div class="sub" style="grid-column:1/3">Пока пусто. Открой кейс!</div>'
         : inventory.map((g, i) => `
