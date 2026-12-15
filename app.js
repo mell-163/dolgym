@@ -1,0 +1,570 @@
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+if (tg) tg.expand();
+
+const DEV_PIN = "7777";
+const SECRET_SALT = "DOLGYM_SECRET_2026";
+
+function initTelegramUser() {
+    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if (user) {
+        const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+        document.getElementById('prof-name').innerText = `•${fullName}•`;
+        if (user.photo_url) {
+            document.getElementById('header-avatar').src = user.photo_url;
+            document.getElementById('prof-avatar').src = user.photo_url;
+        }
+    }
+}
+initTelegramUser();
+
+const GIFTS = [
+    { id: 1, name: "Мишка", icon: "🧸", price: 17 },
+    { id: 2, name: "Сердце", icon: "💝", price: 24 },
+    { id: 3, name: "Сердце+", icon: "💖", price: 26 },
+    { id: 4, name: "Роза", icon: "🌹", price: 45 },
+    { id: 5, name: "Торт", icon: "🎂", price: 90 },
+    { id: 6, name: "Пальма VI", icon: "🌴", price: 250 },
+    { id: 7, name: "Аллигатор", icon: "🐊", price: 550 },
+    { id: 8, name: "Виски", icon: "🥃", price: 900 },
+    { id: 9, name: "Спорткар VI", icon: "🏎", price: 1800 },
+    { id: 10, name: "Шампанское", icon: "🍾", price: 3200 },
+    { id: 11, name: "Особняк VI", icon: "🏝", price: 6500 },
+    { id: 12, name: "Бочка 100 лет", icon: "🏺", price: 15000 }
+];
+
+const CASES_DATA = [
+    { id: 'c_free', cat: 'free', title: 'Подарок дня', icon: '🎁', price: 0, pool: [1, 2, 3, 4] },
+    { id: 'c_dev1', cat: 'dev', title: 'На развитие', icon: '🎒', price: 10, pool: [1, 2, 3, 4] },
+    { id: 'c_dev2', cat: 'dev', title: 'Школьный буст', icon: '⚡', price: 50, pool: [2, 3, 4, 5] },
+    { id: 'c_gta1', cat: 'gta', title: 'Вайс-Сити', icon: '🌴', price: 300, pool: [5, 6, 7] },
+    { id: 'c_gta2', cat: 'gta', title: 'Ограбление GTA VI', icon: '🏎', price: 1500, pool: [7, 9, 11] },
+    { id: 'c_bar1', cat: 'bar', title: 'Барная стойка', icon: '🥃', price: 600, pool: [5, 7, 8] },
+    { id: 'c_bar2', cat: 'bar', title: 'Ящик алкоголя VIP', icon: '🍾', price: 10000, pool: [8, 10, 12] }
+];
+
+const RATES = {
+    DOLG: { mult: 1, dec: 0 },
+    STARS: { mult: 0.55, dec: 0 },
+    USD: { mult: 0.011, dec: 2 },
+    TON: { mult: 0.0018, dec: 3 }
+};
+
+let balance = parseFloat(localStorage.getItem('dy_bal'));
+if (isNaN(balance)) balance = 500;
+let turnover = parseFloat(localStorage.getItem('dy_turn')) || 0;
+let winsCount = parseInt(localStorage.getItem('dy_wins')) || 0;
+let gamesCount = parseInt(localStorage.getItem('dy_games')) || 0;
+let inventory = JSON.parse(localStorage.getItem('dy_inv') || '[]');
+
+function saveStats() {
+    localStorage.setItem('dy_bal', balance);
+    localStorage.setItem('dy_turn', turnover);
+    localStorage.setItem('dy_wins', winsCount);
+    localStorage.setItem('dy_games', gamesCount);
+    localStorage.setItem('dy_inv', JSON.stringify(inventory));
+    renderBalance();
+}
+
+function addTurnover(bet, isWin) {
+    turnover += bet;
+    gamesCount++;
+    if (isWin) winsCount++;
+    saveStats();
+}
+
+function renderBalance() {
+    const cur = document.getElementById('currency-select').value;
+    const r = RATES[cur];
+    document.getElementById('balance').innerText = (balance * r.mult).toFixed(r.dec);
+    document.getElementById('prof-balance').innerText = Math.floor(balance);
+    document.getElementById('stat-turnover').innerText = Math.floor(turnover) + ' Д.';
+    document.getElementById('stat-wins').innerText = winsCount;
+    const wr = gamesCount > 0 ? Math.round((winsCount / gamesCount) * 100) : 0;
+    document.getElementById('stat-winrate').innerText = wr + '%';
+
+    const pct = Math.min(100, (turnover / 10000) * 100);
+    document.getElementById('rank-fill').style.width = pct + '%';
+    document.getElementById('rank-left').innerText = turnover >= 10000 ? 'Макс. ранг!' : `ещё ${Math.floor(10000 - turnover)} Д.`;
+}
+renderBalance();
+
+function claimQuickBonus() {
+    if (balance < 50) { balance += 100; saveStats(); alert('+100 Д. начислено!'); }
+    else alert('Бонус доступен, когда баланс меньше 50 Д.');
+}
+
+function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    if (btn) {
+        document.querySelectorAll('.floating-nav button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+    document.getElementById('tab-' + tabId).classList.add('active');
+    if (tabId === 'cases') { closeCaseScreen(); renderCases('all'); }
+    if (tabId === 'bonuses') renderCalendar();
+}
+function openGame(g) { switchTab(g, null); if (g === 'upgrade') renderUpgradeUI(); }
+function openProfile() { switchTab('profile', null); renderProfileInv(); }
+
+const FAKE_NAMES = ["мишаня", "Mell_163", "Директор", "Саня_VI", "Кот_777", "Артём"];
+function pushLive(user, gift) {
+    const track = document.getElementById('live-track');
+    const el = document.createElement('div');
+    el.className = 'live-item';
+    el.innerHTML = `${gift.icon} <b>${user}</b> • <span style="color:#22c55e">${gift.price} Д.</span>`;
+    track.prepend(el);
+    if (track.children.length > 10) track.lastChild.remove();
+}
+for (let i = 0; i < 5; i++) pushLive(FAKE_NAMES[i], GIFTS[i]);
+setInterval(() => {
+    const u = FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)];
+    const g = GIFTS[Math.floor(Math.random() * GIFTS.length)];
+    pushLive(u, g);
+}, 4500);
+
+let activeCase = null, caseMult = 1, isTurbo = false, isSpinning = false, lastWonBatch = [];
+
+function filterCases(cat, btn) {
+    document.querySelectorAll('.filter-pills .pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    renderCases(cat);
+}
+
+function renderCases(cat) {
+    const cont = document.getElementById('cases-container');
+    const filtered = cat === 'all' ? CASES_DATA : CASES_DATA.filter(c => c.cat === cat);
+    cont.innerHTML = `<div class="cases-grid">` + filtered.map(c => `
+        <div class="case-card" onclick="selectCase('${c.id}')">
+            <div class="case-art">${c.icon}</div>
+            <div class="case-title">${c.title}</div>
+            <button class="btn btn-purple">${c.price === 0 ? 'Бесплатно' : c.price + ' Д.'}</button>
+        </div>
+    `).join('') + `</div>`;
+}
+renderCases('all');
+
+function selectCase(id) {
+    activeCase = CASES_DATA.find(c => c.id === id);
+    document.getElementById('cases-container').style.display = 'none';
+    document.querySelector('.filter-pills').style.display = 'none';
+    document.getElementById('case-open-screen').style.display = 'block';
+    document.getElementById('multi-drop-result').style.display = 'none';
+    document.getElementById('open-case-icon').innerText = activeCase.icon;
+    document.getElementById('open-case-title').innerText = activeCase.title;
+    setCaseMult(1, document.querySelector('.x-btn'));
+}
+
+function closeCaseScreen() {
+    document.getElementById('case-open-screen').style.display = 'none';
+    document.getElementById('cases-container').style.display = 'block';
+    document.querySelector('.filter-pills').style.display = 'flex';
+}
+
+function setCaseMult(m, btn) {
+    if (isSpinning) return;
+    caseMult = activeCase.price === 0 ? 1 : m;
+    document.querySelectorAll('.x-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const total = activeCase.price * caseMult;
+    document.getElementById('spin-case-btn').innerText = total === 0 ? 'Открыть бесплатно' : `Открыть за ${total} Д.`;
+    buildRouletteRows();
+}
+
+function toggleTurbo() {
+    isTurbo = !isTurbo;
+    document.getElementById('turbo-btn').classList.toggle('active', isTurbo);
+}
+
+function buildRouletteRows() {
+    const wrap = document.getElementById('roulettes-wrapper');
+    wrap.innerHTML = '';
+    for (let r = 0; r < caseMult; r++) {
+        let stripHtml = '';
+        for (let i = 0; i < 30; i++) {
+            const gId = activeCase.pool[Math.floor(Math.random() * activeCase.pool.length)];
+            const g = GIFTS.find(x => x.id === gId);
+            stripHtml += `<div class="r-item" id="r-${r}-${i}"><span>${g.icon}</span><small style="font-size:10px;color:#94a3b8">${g.price} Д.</small></div>`;
+        }
+        wrap.innerHTML += `
+            <div class="roulette-row">
+                <div class="roulette-pointer-top">▼</div>
+                <div class="roulette-strip" id="strip-${r}">${stripHtml}</div>
+                <div class="roulette-pointer-bot">▲</div>
+            </div>`;
+    }
+}
+function spinCase() {
+    if (isSpinning) return;
+    if (activeCase.price === 0) {
+        const lastFree = localStorage.getItem('dy_last_free');
+        const today = new Date().toDateString();
+        if (lastFree === today) return alert('Бесплатный кейс дня уже открыт! Приходи завтра.');
+        localStorage.setItem('dy_last_free', today);
+    }
+
+    const totalCost = activeCase.price * caseMult;
+    if (balance < totalCost) return alert('Не хватает Долгов (Д.)!');
+    balance -= totalCost;
+    isSpinning = true;
+    document.getElementById('multi-drop-result').style.display = 'none';
+    buildRouletteRows();
+
+    lastWonBatch = [];
+    const dur = isTurbo ? 350 : 2800;
+
+    setTimeout(() => {
+        for (let r = 0; r < caseMult; r++) {
+            const winId = activeCase.pool[Math.floor(Math.random() * activeCase.pool.length)];
+            const winGift = GIFTS.find(x => x.id === winId);
+            lastWonBatch.push(winGift);
+
+            const winSlot = document.getElementById(`r-${r}-24`);
+            winSlot.innerHTML = `<span>${winGift.icon}</span><small style="font-size:10px;color:#fff">${winGift.price} Д.</small>`;
+            winSlot.classList.add('win-slot');
+
+            const strip = document.getElementById(`strip-${r}`);
+            strip.style.transition = `transform ${dur}ms cubic-bezier(0.1, 0.85, 0.2, 1)`;
+            strip.style.transform = `translateX(-${24 * 76 + 34}px)`;
+        }
+    }, 30);
+
+    setTimeout(() => {
+        isSpinning = false;
+        const totalWinVal = lastWonBatch.reduce((s, g) => s + g.price, 0);
+        addTurnover(totalCost, totalWinVal >= totalCost);
+        lastWonBatch.forEach(g => pushLive("Ты", g));
+
+        document.getElementById('won-items-list').innerHTML = lastWonBatch.map(g =>
+            `<div class="mini-item"><div style="font-size:24px">${g.icon}</div><b>${g.name}</b><div>${g.price} Д.</div></div>`
+        ).join('');
+
+        document.getElementById('sell-all-dolg').innerText = `Продать (${totalWinVal} Д.)`;
+        document.getElementById('sell-all-stars').innerText = `В ⭐️ (${Math.max(1, Math.round(totalWinVal * RATES.STARS.mult))})`;
+        document.getElementById('sell-all-usd').innerText = `В $ (${(totalWinVal * RATES.USD.mult).toFixed(2)})`;
+        document.getElementById('sell-all-ton').innerText = `В 💎 (${(totalWinVal * RATES.TON.mult).toFixed(3)})`;
+        document.getElementById('multi-drop-result').style.display = 'block';
+    }, dur + 150);
+}
+
+function sellAllWon(cur) {
+    const sum = lastWonBatch.reduce((s, g) => s + g.price, 0);
+    balance += sum;
+    lastWonBatch = [];
+    document.getElementById('currency-select').value = cur;
+    saveStats();
+    document.getElementById('multi-drop-result').style.display = 'none';
+}
+
+function keepAllWon() {
+    inventory.push(...lastWonBatch);
+    lastWonBatch = [];
+    saveStats();
+    document.getElementById('multi-drop-result').style.display = 'none';
+    alert('Все подарки отправлены в инвентарь!');
+}
+
+let upgFrom = null, upgTo = null, upgMode = 'from', wheelRot = 0;
+
+function renderUpgradeUI() {
+    const grid = document.getElementById('upg-items-grid');
+    if (upgMode === 'from') {
+        document.getElementById('picker-title').innerText = 'Выбери свой подарок из инвентаря:';
+        grid.innerHTML = inventory.length === 0
+            ? '<div class="sub" style="grid-column:1/4">Инвентарь пуст — введи сумму с баланса выше!</div>'
+            : inventory.map((g, i) => `<div class="mini-item" onclick="pickUpgFrom(${i})"><div style="font-size:22px">${g.icon}</div><b>${g.name}</b><div>${g.price} Д.</div></div>`).join('');
+    } else {
+        document.getElementById('picker-title').innerText = 'Выбери цель улучшения:';
+        grid.innerHTML = GIFTS.map(g => `<div class="mini-item" onclick="pickUpgTo(${g.id})"><div style="font-size:22px">${g.icon}</div><b>${g.name}</b><div>${g.price} Д.</div></div>`).join('');
+    }
+    updateUpgWheel();
+}
+
+function toggleUpgMode(m) { upgMode = m; renderUpgradeUI(); }
+function pickUpgFrom(idx) {
+    upgFrom = { type: 'item', idx, price: inventory[idx].price, name: inventory[idx].name, icon: inventory[idx].icon };
+    document.getElementById('slot-from-val').innerText = `${upgFrom.icon} ${upgFrom.price} Д.`;
+    upgMode = 'to'; renderUpgradeUI();
+}
+function setUpgBetAmount() {
+    const val = parseFloat(document.getElementById('upg-bet-input').value);
+    if (val > 0) {
+        upgFrom = { type: 'bal', price: val, name: val + ' Д.', icon: '💰' };
+        document.getElementById('slot-from-val').innerText = `💰 ${val} Д.`;
+    } else { upgFrom = null; document.getElementById('slot-from-val').innerText = 'Выбрать'; }
+    updateUpgWheel();
+}
+function pickUpgTo(id) {
+    const g = GIFTS.find(x => x.id === id);
+    upgTo = { type: 'gift', gift: g, price: g.price, name: g.name, icon: g.icon };
+    document.getElementById('slot-to-val').innerText = `${g.icon} ${g.price} Д.`;
+    document.getElementById('wheel-center-icon').innerText = g.icon;
+    document.getElementById('wheel-center-text').innerText = `${g.name} (${g.price} Д.)`;
+    updateUpgWheel();
+}
+function setUpgMult(m) {
+    if (!upgFrom) return alert('Сначала выбери ставку или подарок слева!');
+    const targetPrice = Math.round(upgFrom.price * m);
+    upgTo = { type: 'cash', price: targetPrice, name: `${targetPrice} Д.`, icon: '💎' };
+    document.getElementById('slot-to-val').innerText = `💎 ${targetPrice} Д.`;
+    document.getElementById('wheel-center-icon').innerText = '💎';
+    document.getElementById('wheel-center-text').innerText = `${targetPrice} Д. (×${m})`;
+    updateUpgWheel();
+}
+
+function updateUpgWheel() {
+    const wheel = document.getElementById('wheel-circle');
+    if (!upgFrom || !upgTo || upgTo.price <= upgFrom.price) {
+        document.getElementById('upg-chance').innerText = '0 %';
+        wheel.style.background = `conic-gradient(var(--purple) 0deg, var(--card2) 0deg)`;
+        return 0;
+    }
+    const chance = Math.min(94, Math.max(1, Math.round((upgFrom.price / upgTo.price) * 95)));
+    document.getElementById('upg-chance').innerText = chance + ' %';
+    const deg = (chance / 100) * 360;
+    wheel.style.background = `conic-gradient(var(--purple) ${deg}deg, var(--card2) ${deg}deg)`;
+    return chance;
+}
+
+function runUpgrade() {
+    const chance = updateUpgWheel();
+    if (chance <= 0) return alert('Выбери ставку и цель дороже ставки!');
+    if (upgFrom.type === 'bal' && balance < upgFrom.price) return alert('Не хватает Д. на балансе!');
+
+    if (upgFrom.type === 'bal') balance -= upgFrom.price;
+    else inventory.splice(upgFrom.idx, 1);
+
+    const godLuck = document.getElementById('god-luck') && document.getElementById('god-luck').checked;
+    const win = godLuck ? (Math.random() * 100 < 95) : (Math.random() * 100 < chance);
+
+    const winDeg = (chance / 100) * 360;
+    const stopAngle = win ? Math.random() * (winDeg - 4) + 2 : winDeg + Math.random() * (356 - winDeg) + 2;
+    wheelRot += 1440 + (360 - stopAngle);
+    document.getElementById('wheel-circle').style.transform = `rotate(${wheelRot}deg)`;
+
+    setTimeout(() => {
+        addTurnover(upgFrom.price, win);
+        if (win) {
+            if (upgTo.type === 'gift') { inventory.push(upgTo.gift); pushLive("Ты", upgTo.gift); }
+            else { balance += upgTo.price; }
+            document.getElementById('upg-status').innerText = `🎉 УСПЕХ! Получено: ${upgTo.name}`;
+        } else {
+            document.getElementById('upg-status').innerText = `💥 Не повезло в ${(100 - chance)}%...`;
+        }
+        upgFrom = null;
+        document.getElementById('slot-from-val').innerText = 'Выбрать';
+        document.getElementById('upg-bet-input').value = '';
+        saveStats();
+        renderUpgradeUI();
+    }, 1250);
+}
+
+let cowDiff = 'easy', cowActive = false, cowBet = 0, cowStep = 0, cowChance = 95, cowWin = 0;
+
+function setCowDiff(d, btn) {
+    if (cowActive) return;
+    cowDiff = d;
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cowChance = d === 'easy' ? 95 : d === 'med' ? 75 : 40;
+    document.getElementById('cow-chance').innerText = cowChance + '%';
+}
+
+function startCow() {
+    cowBet = parseFloat(document.getElementById('cow-bet').value);
+    if (isNaN(cowBet) || cowBet <= 0 || cowBet > balance) return alert('Неверная ставка!');
+    balance -= cowBet; saveStats();
+
+    cowActive = true; cowStep = 0; cowWin = cowBet;
+    cowChance = cowDiff === 'easy' ? 95 : cowDiff === 'med' ? 75 : 40;
+    updateCowUI('Коровка на старте! Жми «Сделать шаг» или «Собрать».');
+    document.getElementById('cow-start-controls').style.display = 'none';
+    document.getElementById('cow-play-controls').style.display = 'grid';
+}
+
+function stepCow() {
+    if (!cowActive) return;
+    const win = Math.random() * 100 < cowChance;
+    if (!win) {
+        cowActive = false;
+        addTurnover(cowBet, false);
+        document.getElementById('cow-msg').innerText = `💥 Провалилась в люк на шаге ${cowStep + 1}!`;
+        document.getElementById('cow-start-controls').style.display = 'block';
+        document.getElementById('cow-play-controls').style.display = 'none';
+        return;
+    }
+
+    cowStep++;
+    if (cowDiff === 'easy') {
+        cowWin = +(cowWin * 1.19).toFixed(2);
+        cowChance = +(cowChance * 0.98).toFixed(1);
+    } else if (cowDiff === 'med') {
+        cowWin = +(cowWin * 1.45).toFixed(2);
+        cowChance = +(cowChance * 0.95).toFixed(1);
+    } else {
+        const mult = cowStep === 1 ? 1.5 : (1.5 + (cowStep - 1) * 1.5);
+        cowWin = +(cowWin * mult).toFixed(2);
+        cowChance = +(cowChance * 0.92).toFixed(1);
+    }
+    updateCowUI(`✅ Шаг ${cowStep} пройден!`);
+}
+
+function collectCow() {
+    if (!cowActive) return;
+    cowActive = false;
+    balance += cowWin;
+    addTurnover(cowBet, cowWin > cowBet);
+    document.getElementById('cow-msg').innerText = `💰 Забрано ${cowWin.toFixed(2)} Д.!`;
+    document.getElementById('cow-start-controls').style.display = 'block';
+    document.getElementById('cow-play-controls').style.display = 'none';
+}
+
+function updateCowUI(msg) {
+    document.getElementById('cow-step').innerText = cowStep;
+    document.getElementById('cow-chance').innerText = cowChance + '%';
+    document.getElementById('cow-mult').innerText = (cowWin / cowBet).toFixed(2) + 'x';
+    document.getElementById('cow-collect-btn').innerText = `Собрать (${cowWin.toFixed(2)} Д.)`;
+    document.getElementById('cow-msg').innerText = msg;
+
+    const track = document.getElementById('hatches-track');
+    track.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+        const active = (cowStep % 5) === i;
+        track.innerHTML += `<div class="hatch ${active ? 'active-cow' : ''}">${active ? '🐮' : '🕳️'}</div>`;
+    }
+}
+
+let rocketTimer = null, rMult = 1.00, rCrash = 1.00, rBet = 0, rFlying = false;
+
+function toggleRocket() {
+    const btn = document.getElementById('rocket-btn'), multEl = document.getElementById('rocket-mult'), status = document.getElementById('rocket-status'), flyer = document.getElementById('rocket-flyer');
+    if (!rFlying) {
+        rBet = parseFloat(document.getElementById('rocket-bet').value);
+        if (isNaN(rBet) || rBet <= 0 || rBet > balance) return alert('Неверная ставка!');
+        balance -= rBet; saveStats();
+
+        rFlying = true; rMult = 1.00;
+        rCrash = Math.random() < 0.12 ? 1.02 : parseFloat((1 / (1 - Math.random())).toFixed(2));
+        if (rCrash > 25) rCrash = 25.00;
+
+        multEl.style.color = 'var(--green)';
+        btn.innerText = 'Забрать'; btn.className = 'btn btn-green';
+        status.innerText = 'Корова летит! Жми «Забрать» по чутью...';
+
+        rocketTimer = setInterval(() => {
+            rMult = +(rMult + 0.015 * rMult).toFixed(2);
+            multEl.innerText = rMult.toFixed(2) + 'x';
+            flyer.style.transform = `translateY(-${Math.min(35, (rMult - 1) * 8)}px)`;
+            btn.innerText = `Забрать (${(rBet * rMult).toFixed(1)} Д.)`;
+
+            if (rMult >= rCrash) {
+                clearInterval(rocketTimer); rFlying = false;
+                addTurnover(rBet, false);
+                multEl.style.color = 'var(--red)';
+                multEl.innerText = `Сломалась на ${rCrash}x`;
+                flyer.style.transform = 'translateY(0)';
+                status.innerText = '💥 Ракета развалилась!';
+                btn.innerText = 'Запустить ракету'; btn.className = 'btn btn-purple';
+            }
+        }, 120);
+    } else {
+        clearInterval(rocketTimer); rFlying = false;
+        const win = +(rBet * rMult).toFixed(2);
+        balance += win; addTurnover(rBet, true);
+        flyer.style.transform = 'translateY(0)';
+        status.innerText = `🎉 Успел спрыгнуть! Выигрыш: +${win} Д.`;
+        btn.innerText = 'Запустить ракету'; btn.className = 'btn btn-purple';
+    }
+}
+
+function renderCalendar() {
+    const grid = document.getElementById('calendar-grid');
+    const today = new Date().getDate();
+    document.getElementById('today-date-label').innerText = `${today} декабря`;
+    const claimed = JSON.parse(localStorage.getItem('dy_advent') || '[]');
+    grid.innerHTML = '';
+    for (let d = 1; d <= 28; d++) {
+        const isToday = d === today;
+        const isDone = claimed.includes(d);
+        grid.innerHTML += `
+            <div class="cal-day ${isToday ? 'today' : ''} ${isDone ? 'claimed' : ''}" onclick="claimAdventDay(${d})">
+                <div class="cal-num">${d} ${isDone ? '✓' : ''}</div>
+                <div class="cal-icon">${d % 3 === 0 ? '🎁' : d % 2 === 0 ? '🧸' : '💰'}</div>
+                <div class="cal-prize">+${d * 15} Д.</div>
+            </div>`;
+    }
+}
+
+function claimTodayAdvent() { claimAdventDay(new Date().getDate()); }
+
+function claimAdventDay(d) {
+    const today = new Date().getDate();
+    if (d !== today) return alert(`Этот подарок откроется ${d} числа!`);
+    let claimed = JSON.parse(localStorage.getItem('dy_advent') || '[]');
+    if (claimed.includes(d)) return alert('Сегодняшний подарок уже забран!');
+    claimed.push(d); localStorage.setItem('dy_advent', JSON.stringify(claimed));
+    const prize = d * 15;
+    balance += prize; saveStats(); renderCalendar();
+    alert(`🎉 Адвент-подарок за ${d} число: +${prize} Д.!`);
+}
+
+function renderProfileInv() {
+    const list = document.getElementById('profile-inv-list');
+    list.innerHTML = inventory.length === 0
+        ? '<div class="sub" style="grid-column:1/3">Пока пусто. Открой кейс!</div>'
+        : inventory.map((g, i) => `
+            <div class="case-card">
+                <div style="font-size:36px">${g.icon}</div>
+                <b>${g.name}</b>
+                <div style="color:var(--gold);font-size:12px;margin:4px 0">${g.price} Д.</div>
+                <button class="btn btn-purple" style="padding:6px;font-size:12px" onclick="sellFromProfile(${i})">Продать</button>
+            </div>`).join('');
+}
+
+function sellFromProfile(i) {
+    balance += inventory[i].price;
+    inventory.splice(i, 1);
+    saveStats(); renderProfileInv();
+}
+
+let tapCount = 0, tapTimer = null;
+
+function secretTap() {
+    tapCount++; clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+    if (tapCount >= 5) {
+        tapCount = 0;
+        if (prompt("PIN разработчика DOLG YM:") === DEV_PIN) switchTab('dev', null);
+    }
+}
+
+function devAddSelf() {
+    const amt = parseFloat(document.getElementById('dev-self-amount').value);
+    if (!isNaN(amt)) { balance += amt; saveStats(); alert(`Начислено ${amt} Д.`); }
+}
+
+function makeHash(s) {
+    let h = 0; const f = s + SECRET_SALT;
+    for (let i = 0; i < f.length; i++) { h = ((h << 5) - h) + f.charCodeAt(i); h |= 0; }
+    return Math.abs(h).toString(36).toUpperCase().slice(0, 4);
+}
+
+function devGeneratePromo() {
+    const amt = parseInt(document.getElementById('dev-promo-amount').value);
+    if (isNaN(amt) || amt <= 0) return;
+    const rnd = Math.random().toString(36).substring(2, 5).toUpperCase();
+    const out = document.getElementById('dev-promo-result');
+    out.style.display = 'block';
+    out.innerText = `DOLG-${amt}-${rnd}-${makeHash(`${amt}-${rnd}`)}`;
+}
+
+function redeemPromo() {
+    const inp = document.getElementById('promo-input').value.trim().toUpperCase();
+    const p = inp.split('-');
+    if (p.length !== 4 || p[0] !== 'DOLG' || makeHash(`${p[1]}-${p[2]}`) !== p[3]) return alert('Неверный код!');
+    let used = JSON.parse(localStorage.getItem('dy_used') || '[]');
+    if (used.includes(inp)) return alert('Код уже активирован!');
+    used.push(inp); localStorage.setItem('dy_used', JSON.stringify(used));
+    balance += parseInt(p[1]); saveStats();
+    alert(`🎉 Активировано +${p[1]} Д.!`);
+}
+
