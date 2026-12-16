@@ -793,4 +793,236 @@ used.push(inp); localStorage.setItem('dy2_used', JSON.stringify(used));
 changeBalance(parseInt(p[1])); haptic('win');
 alert(🎉 Активировано +${p[1]} Д.!);
 }
+// ==========================================
+// ПОДКЛЮЧЕНИЕ ОБЛАЧНОГО СЕРВЕРА FIREBASE
+// ==========================================
+const firebaseConfig = {
+    apiKey: "AIzaSyADZxUPq49UqSL79tTkpnQYVCDmIULQ3N8",
+    authDomain: "https://firebaseapp.com",
+    databaseURL: "https://dolgym-668cc-default-rtdb.firebaseio.com",
+    projectId: "dolgym-668cc",
+    storageBucket: "dolgym-668cc.firebasestorage.app",
+    messagingSenderId: "722929344934"
+};
+
+let db = null;
+try {
+    if (window.firebase) {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database();
+    }
+} catch (e) {
+    console.error("Firebase init error:", e);
+}
+
+// 1. Синхронизация аккаунта по Telegram ID
+function syncUserToCloud() {
+    if (!db || !currentUserId) return;
+    const userName = document.getElementById('prof-name').innerText.replace(/•/g, '');
+    db.ref('users/' + currentUserId).set({
+        name: userName,
+        balance: balance,
+        turnover: turnover,
+        wins: winsCount,
+        games: gamesCount,
+        inventory: inventory,
+        updatedAt: Date.now()
+    });
+}
+
+function loadUserFromCloud() {
+    if (!db || !currentUserId) return;
+    db.ref('users/' + currentUserId).once('value').then((snap) => {
+        const data = snap.val();
+        if (data) {
+            balance = parseFloat(data.balance) || 0;
+            turnover = parseFloat(data.turnover) || 0;
+            winsCount = parseInt(data.wins) || 0;
+            gamesCount = parseInt(data.games) || 0;
+            inventory = data.inventory || [];
+            saveStatsLocalOnly();
+        } else {
+            syncUserToCloud();
+        }
+    });
+}
+
+const saveStatsLocalOnly = saveStats;
+saveStats = function() {
+    saveStatsLocalOnly();
+    syncUserToCloud();
+};
+
+if (db) {
+    loadUserFromCloud();
+
+    // 2. Настоящая общая LIVE-лента всех игроков
+    db.ref('live').limitToLast(10).on('child_added', (snap) => {
+        const item = snap.val();
+        if (!item) return;
+        const track = document.getElementById('live-track');
+        const el = document.createElement('div');
+        el.className = 'live-item';
+        el.innerHTML = `${item.icon} <b>${item.user}</b> • <span style="color:#22c55e">${item.price} Д.</span>`;
+        track.prepend(el);
+        if (track.children.length > 12) track.lastChild.remove();
+    });
+}
+
+const origPushLive = pushLive;
+pushLive = function(user, gift) {
+    if (db && user === "Ты") {
+        const realName = document.getElementById('prof-name').innerText.replace(/•/g, '') || "Игрок";
+        db.ref('live').push({
+            user: realName,
+            icon: gift.icon,
+            price: gift.price,
+            ts: Date.now()
+        });
+    } else if (!db) {
+        origPushLive(user, gift);
+    }
+};
+
+// 3. ОНЛАЙН КЕЙС-БАТЛ 1 НА 1 ПО 5-ЗНАЧНОМУ КОДУ
+let activeBattleCode = null;
+let battleListener = null;
+
+createBattleRoom = function() {
+    if (!db) return alert('База данных ещё не подключена!');
+    const caseId = document.getElementById('battle-case-select').value;
+    const cObj = CASES_DATA.find(c => c.id === caseId);
+    if (!cObj) return;
+    if (balance < cObj.price) return alert(`Не хватает Долгов! Кейс стоит ${cObj.price} Д.`);
+
+    changeBalance(-cObj.price);
+    const code = String(Math.floor(10000 + Math.random() * 90000));
+    const myName = document.getElementById('prof-name').innerText.replace(/•/g, '') || "Игрок 1";
+    const myDrop = pickWeightedGift(cObj);
+
+    const roomData = {
+        code: code,
+        caseId: cObj.id,
+        caseTitle: cObj.title,
+        casePrice: cObj.price,
+        status: 'waiting',
+        p1: { id: currentUserId, name: myName, drop: myDrop },
+        p2: null,
+        createdAt: Date.now()
+    };
+
+    db.ref('battles/' + code).set(roomData).then(() => {
+        enterBattleArena(code, true);
+    });
+};
+
+joinBattleRoom = function() {
+    if (!db) return alert('База данных ещё не подключена!');
+    const code = document.getElementById('battle-code-input').value.trim();
+    if (code.length !== 5) return alert('Введи 5-значный код комнаты!');
+
+    db.ref('battles/' + code).once('value').then((snap) => {
+        const room = snap.val();
+        if (!room) return alert('Комната с таким кодом не найдена!');
+        if (room.status !== 'waiting') return alert('Эта дуэль уже началась или завершена!');
+        if (room.p1 && room.p1.id === currentUserId) return alert('Нельзя войти в свою же комнату!');
+        if (balance < room.casePrice) return alert(`Не хватает Долгов! Вход в дуэль стоит ${room.casePrice} Д.`);
+
+        changeBalance(-room.casePrice);
+        const cObj = CASES_DATA.find(c => c.id === room.caseId);
+        const myName = document.getElementById('prof-name').innerText.replace(/•/g, '') || "Игрок 2";
+        const myDrop = pickWeightedGift(cObj);
+
+        db.ref('battles/' + code).update({
+            status: 'finished',
+            p2: { id: currentUserId, name: myName, drop: myDrop }
+        }).then(() => {
+            enterBattleArena(code, false);
+        });
+    });
+};
+
+function enterBattleArena(code, isHost) {
+    activeBattleCode = code;
+    document.getElementById('battle-lobby').style.display = 'none';
+    document.getElementById('battle-arena').style.display = 'block';
+
+    const codeEl = document.getElementById('battle-room-code');
+    codeEl.innerText = code + ' (нажми чтобы скопировать)';
+    codeEl.onclick = () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(code);
+        alert(`Код комнаты ${code} скопирован!`);
+    };
+
+    document.getElementById('battle-p1-drop').innerText = '❓';
+    document.getElementById('battle-p1-val').innerText = 'Ожидание...';
+    document.getElementById('battle-p2-drop').innerText = '❓';
+    document.getElementById('battle-p2-val').innerText = 'Ожидание...';
+    document.getElementById('battle-status-text').innerText = 'Ждём подключения соперника...';
+
+    let rewardGiven = false;
+
+    battleListener = db.ref('battles/' + code).on('value', (snap) => {
+        const room = snap.val();
+        if (!room) return;
+
+        if (room.p1) document.getElementById('battle-p1-name').innerText = room.p1.name;
+        if (room.p2) document.getElementById('battle-p2-name').innerText = room.p2.name;
+
+        if (room.status === 'finished' && room.p1 && room.p2 && !rewardGiven) {
+            rewardGiven = true;
+            document.getElementById('battle-status-text').innerText = '⚔️ Крутим кейсы...';
+            haptic('med');
+
+            setTimeout(() => {
+                const d1 = room.p1.drop;
+                const d2 = room.p2.drop;
+                document.getElementById('battle-p1-drop').innerHTML = renderGiftVisual(d1, 40);
+                document.getElementById('battle-p1-val').innerText = `${d1.name} (${d1.price} Д.)`;
+                document.getElementById('battle-p2-drop').innerHTML = renderGiftVisual(d2, 40);
+                document.getElementById('battle-p2-val').innerText = `${d2.name} (${d2.price} Д.)`;
+
+                const iAmP1 = (room.p1.id === currentUserId);
+                const myVal = iAmP1 ? d1.price : d2.price;
+                const oppVal = iAmP1 ? d2.price : d1.price;
+
+                if (myVal > oppVal) {
+                    haptic('win');
+                    addTurnover(room.casePrice, true);
+                    giveBattleLoot([d1, d2]);
+                    document.getElementById('battle-status-text').innerText = `🏆 ПОБЕДА! Ты забрал оба приза (${d1.price + d2.price} Д.)!`;
+                } else if (myVal < oppVal) {
+                    haptic('lose');
+                    addTurnover(room.casePrice, false);
+                    document.getElementById('battle-status-text').innerText = `💀 Поражение! Соперник забрал весь дроп.`;
+                } else {
+                    haptic('light');
+                    const myItem = iAmP1 ? d1 : d2;
+                    giveBattleLoot([myItem]);
+                    document.getElementById('battle-status-text').innerText = `🤝 Ничья! Каждый забрал свой приз.`;
+                }
+            }, 1500);
+        }
+    });
+}
+
+function giveBattleLoot(items) {
+    let cash = 0;
+    items.forEach(item => {
+        if (item.isMoney) cash += item.price;
+        else inventory.push(item);
+    });
+    if (cash > 0) changeBalance(cash);
+    saveStats();
+}
+
+leaveBattleRoom = function() {
+    if (db && activeBattleCode && battleListener) {
+        db.ref('battles/' + activeBattleCode).off('value', battleListener);
+    }
+    activeBattleCode = null;
+    document.getElementById('battle-arena').style.display = 'none';
+    document.getElementById('battle-lobby').style.display = 'block';
+};
+
 
