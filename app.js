@@ -402,7 +402,7 @@ if (moneySum > 0) changeBalance(moneySum);
 lastWonBatch = [];
 saveStats();
 document.getElementById('multi-drop-result').style.display = 'none';
-alert(moneySum > 0 ? Подарки в инвентаре, а монеты (+${moneySum} Д.) на балансе! : 'Подарки добавлены в инвентарь!');
+alert(moneySum > 0 ? 'Подарки в инвентаре, а монеты (+${moneySum} Д.) на балансе!' : 'Подарки добавлены в инвентарь!');
 }
 function sendDropToUpgrade() {
 let moneySum = 0;
