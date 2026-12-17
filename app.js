@@ -1073,4 +1073,153 @@ document.getElementById('wheel-center-icon').innerHTML = renderGiftIcon(g, 36);
 document.getElementById('wheel-center-text').innerText = g.name;
 updateUpgWheel();
 };
+function renderGiftIcon(g, px = 34) {
+    if (!g.img) return '\x3Cspan>' + g.icon + '\x3C/span>';
+    return '\x3Cimg src="img/' + g.img + '" style="width:' + px + 'px;height:' + px + 'px;object-fit:contain;" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline-block\';">\x3Cspan style="display:none;">' + g.icon + '\x3C/span>';
+}
+
+function pickWeightedGift(cObj) {
+    const sum = cObj.drops.reduce((a, d) => a + d.w, 0);
+    let r = Math.random() * sum;
+    for (const d of cObj.drops) {
+        if (r < d.w) return NEW_GIFTS.find(g => g.id === d.id);
+        r -= d.w;
+    }
+    return NEW_GIFTS.find(g => g.id === cObj.drops[0].id);
+}
+
+(function initBrick4() {
+    const pills = document.querySelector('.filter-pills');
+    if (pills) {
+        pills.innerHTML =
+            '\x3Cbutton class="pill active" onclick="filterCases(\'all\', this)">Все\x3C/button>' +
+            '\x3Cbutton class="pill" onclick="filterCases(\'free\', this)">Бесплатный\x3C/button>' +
+            '\x3Cbutton class="pill" onclick="filterCases(\'dev\', this)">На развитие\x3C/button>' +
+            '\x3Cbutton class="pill" onclick="filterCases(\'ny\', this)">Новогодние\x3C/button>' +
+            '\x3Cbutton class="pill" onclick="filterCases(\'bar\', this)">Ящик алкоголя\x3C/button>' +
+            '\x3Cbutton class="pill" onclick="filterCases(\'merch\', this)">Мерч ТГ\x3C/button>' +
+            '\x3Cbutton class="pill" onclick="filterCases(\'meme\', this)">От балды\x3C/button>';
+    }
+})();
+
+renderCases = function(cat) {
+    const cont = document.getElementById('cases-container');
+    const filtered = cat === 'all' ? NEW_CASES : NEW_CASES.filter(c => c.cat === cat);
+    cont.innerHTML = '\x3Cdiv class="cases-grid">' + filtered.map(c =>
+        '\x3Cdiv class="gift-card" onclick="selectCase(\'' + c.id + '\')">' +
+            '\x3Cdiv class="case-art">\x3Cimg src="img/' + c.cover + '" style="width:62px;height:62px;object-fit:contain;" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline-block\';">\x3Cspan style="display:none;">' + c.icon + '\x3C/span>\x3C/div>' +
+            '\x3Cdiv class="case-title">' + c.title + '\x3C/div>' +
+            '\x3Cbutton class="btn btn-purple">' + (c.price === 0 ? 'Бесплатно' : c.price + ' Д.') + '\x3C/button>' +
+        '\x3C/div>'
+    ).join('') + '\x3C/div>';
+};
+renderCases('all');
+
+selectCase = function(id) {
+    activeCase = NEW_CASES.find(c => c.id === id);
+    document.getElementById('cases-container').style.display = 'none';
+    document.querySelector('.filter-pills').style.display = 'none';
+    document.getElementById('case-open-screen').style.display = 'block';
+    document.getElementById('multi-drop-result').style.display = 'none';
+    document.getElementById('open-case-icon').innerHTML = '\x3Cimg src="img/' + activeCase.cover + '" style="width:44px;height:44px;object-fit:contain;" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline-block\';">\x3Cspan style="display:none;">' + activeCase.icon + '\x3C/span>';
+    document.getElementById('open-case-title').innerText = activeCase.title;
+    setCaseMult(1, document.querySelector('.x-btn'));
+};
+
+buildRouletteRows = function() {
+    const wrap = document.getElementById('roulettes-wrapper');
+    wrap.innerHTML = '';
+    for (let r = 0; r < caseMult; r++) {
+        let stripHtml = '';
+        for (let i = 0; i < 30; i++) {
+            const g = pickWeightedGift(activeCase);
+            stripHtml += '\x3Cdiv class="r-item" id="r-' + r + '-' + i + '" style="background:' + g.bg + '44">' + renderGiftIcon(g, 32) + '\x3Csmall style="font-size:10px;color:#cbd5e1">' + g.price + ' Д.\x3C/small>\x3C/div>';
+        }
+        wrap.innerHTML += '\x3Cdiv class="roulette-row">\x3Cdiv class="roulette-pointer-top">▼\x3C/div>\x3Cdiv class="roulette-strip" id="strip-' + r + '">' + stripHtml + '\x3C/div>\x3Cdiv class="roulette-pointer-bot">▲\x3C/div>\x3C/div>';
+    }
+};
+
+spinCase = function() {
+    if (isSpinning) return;
+    if (activeCase.price === 0) {
+        const lastFree = localStorage.getItem('dy_last_free');
+        const today = new Date().toDateString();
+        if (lastFree === today) return alert('Подарок дня уже открыт! Приходи завтра.');
+        localStorage.setItem('dy_last_free', today);
+    }
+    const totalCost = activeCase.price * caseMult;
+    if (balance < totalCost) return alert('Не хватает Долгов (Д.)! Зайди в Банк.');
+    balance -= totalCost; saveStats();
+    isSpinning = true;
+    document.getElementById('multi-drop-result').style.display = 'none';
+    buildRouletteRows();
+
+    lastWonBatch = [];
+    const dur = isTurbo ? 350 : 2800;
+
+    setTimeout(() => {
+        for (let r = 0; r < caseMult; r++) {
+            const winGift = pickWeightedGift(activeCase);
+            lastWonBatch.push(winGift);
+            const winSlot = document.getElementById('r-' + r + '-24');
+            winSlot.innerHTML = renderGiftIcon(winGift, 34) + '\x3Csmall style="font-size:10px;color:#fff;font-weight:bold;">' + winGift.price + ' Д.\x3C/small>';
+            winSlot.style.background = winGift.bg;
+            winSlot.classList.add('win-slot');
+            const strip = document.getElementById('strip-' + r);
+            strip.style.transition = 'transform ' + dur + 'ms cubic-bezier(0.1, 0.85, 0.2, 1)';
+            strip.style.transform = 'translateX(-' + (24 * 76 + 34) + 'px)';
+        }
+    }, 30);
+
+    setTimeout(() => {
+        isSpinning = false;
+        const totalWinVal = lastWonBatch.reduce((s, g) => s + g.price, 0);
+        addTurnover(totalCost, totalWinVal >= totalCost);
+        lastWonBatch.forEach(g => pushLive("Ты", g));
+        document.getElementById('won-items-list').innerHTML = lastWonBatch.map(g =>
+            '\x3Cdiv class="mini-item">' + renderGiftIcon(g, 32) + '\x3Cdiv>\x3Cb>' + g.name + '\x3C/b>\x3C/div>\x3Cdiv style="color:#fde047">' + g.price + ' Д.\x3C/div>\x3C/div>'
+        ).join('');
+        document.getElementById('sell-all-dolg').innerText = 'Забрать (' + totalWinVal + ' Д.)';
+        document.getElementById('sell-all-stars').innerText = 'В ⭐️ (' + Math.max(1, Math.round(totalWinVal * RATES.STARS.mult)) + ')';
+        document.getElementById('sell-all-usd').innerText = 'В $ (' + (totalWinVal * RATES.USD.mult).toFixed(2) + ')';
+        document.getElementById('sell-all-ton').innerText = 'В 💎 (' + (totalWinVal * RATES.TON.mult).toFixed(3) + ')';
+        document.getElementById('multi-drop-result').style.display = 'block';
+    }, dur + 150);
+};
+
+keepAllWon = function() {
+    let coins = 0;
+    lastWonBatch.forEach(g => { if (g.isMoney) coins += g.price; else inventory.push(g); });
+    if (coins > 0) balance += coins;
+    lastWonBatch = []; saveStats();
+    document.getElementById('multi-drop-result').style.display = 'none';
+};
+
+let upgNftOnly = false;
+renderUpgradeUI = function() {
+    const grid = document.getElementById('upg-items-grid');
+    const title = document.getElementById('picker-title');
+    if (upgMode === 'from') {
+        title.innerHTML = 'Твой инвентарь:';
+        grid.innerHTML = inventory.length === 0 ? '\x3Cdiv class="sub" style="grid-column:1/4">Пусто — введи ставку в Д. выше!\x3C/div>'
+            : inventory.map((g, i) => '\x3Cdiv class="mini-item" onclick="pickUpgFrom(' + i + ')">' + renderGiftIcon(g, 28) + '\x3Cdiv>\x3Cb>' + g.name + '\x3C/b>\x3C/div>\x3Cdiv>' + g.price + ' Д.\x3C/div>\x3C/div>').join('');
+    } else {
+        title.innerHTML = 'Выбери цель: \x3Cbutton class="pill" style="padding:2px 8px;font-size:11px;margin-left:6px;" onclick="upgNftOnly=!upgNftOnly;renderUpgradeUI();">' + (upgNftOnly ? 'Показать все' : 'Только NFT') + '\x3C/button>';
+        const list = NEW_GIFTS.filter(g => !g.isMoney && (!upgNftOnly || g.nft));
+        grid.innerHTML = list.map(g => '\x3Cdiv class="mini-item" onclick="pickUpgTo(' + g.id + ')">' + renderGiftIcon(g, 28) + '\x3Cdiv>\x3Cb>' + g.name + '\x3C/b>\x3C/div>\x3Cdiv>' + g.price + ' Д.\x3C/div>\x3C/div>').join('');
+    }
+    updateUpgWheel();
+};
+
+pickUpgTo = function(id) {
+    const g = NEW_GIFTS.find(x => x.id === id);
+    const targetInp = document.getElementById('upg-target-cash');
+    if (targetInp) targetInp.value = '';
+    upgTo = { type: 'gift', gift: g, price: g.price, name: g.name, icon: g.icon };
+    document.getElementById('slot-to-val').innerText = g.icon + ' ' + g.price + ' Д.';
+    document.getElementById('wheel-center-icon').innerHTML = renderGiftIcon(g, 36);
+    document.getElementById('wheel-center-text').innerText = g.name;
+    updateUpgWheel();
+};
+
 
