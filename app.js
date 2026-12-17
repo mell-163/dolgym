@@ -17,30 +17,8 @@ function initTelegramUser() {
 }
 initTelegramUser();
 
-const GIFTS = [
-    { id: 1, name: "Мишка", icon: "🧸", price: 17 },
-    { id: 2, name: "Сердце", icon: "💝", price: 24 },
-    { id: 3, name: "Сердце+", icon: "💖", price: 26 },
-    { id: 4, name: "Роза", icon: "🌹", price: 45 },
-    { id: 5, name: "Торт", icon: "🎂", price: 90 },
-    { id: 6, name: "Пальма VI", icon: "🌴", price: 250 },
-    { id: 7, name: "Аллигатор", icon: "🐊", price: 550 },
-    { id: 8, name: "Виски", icon: "🥃", price: 900 },
-    { id: 9, name: "Спорткар VI", icon: "🏎", price: 1800 },
-    { id: 10, name: "Шампанское", icon: "🍾", price: 3200 },
-    { id: 11, name: "Особняк VI", icon: "🏝", price: 6500 },
-    { id: 12, name: "Бочка 100 лет", icon: "🏺", price: 15000 }
-];
-
-const CASES_DATA = [
-    { id: 'c_free', cat: 'free', title: 'Подарок дня', icon: '🎁', price: 0, pool: [1, 2, 3, 4] },
-    { id: 'c_dev1', cat: 'dev', title: 'На развитие', icon: '🎒', price: 10, pool: [1, 2, 3, 4] },
-    { id: 'c_dev2', cat: 'dev', title: 'Школьный буст', icon: '⚡', price: 50, pool: [2, 3, 4, 5] },
-    { id: 'c_gta1', cat: 'gta', title: 'Вайс-Сити', icon: '🌴', price: 300, pool: [5, 6, 7] },
-    { id: 'c_gta2', cat: 'gta', title: 'Ограбление GTA VI', icon: '🏎', price: 1500, pool: [7, 9, 11] },
-    { id: 'c_bar1', cat: 'bar', title: 'Барная стойка', icon: '🥃', price: 600, pool: [5, 7, 8] },
-    { id: 'c_bar2', cat: 'bar', title: 'Ящик алкоголя VIP', icon: '🍾', price: 10000, pool: [8, 10, 12] }
-];
+let GIFTS = [{ id: 1, name: "1 Д.", icon: "💎", price: 1, bg: "#0284c7"}];
+let CASES_DATA = [];
 
 const RATES = {
     DOLG: { mult: 1, dec: 0 },
