@@ -567,3 +567,272 @@ function redeemPromo() {
     balance += parseInt(p[1]); saveStats();
     alert(`🎉 Активировано +${p[1]} Д.!`);
 }
+// ==========================================
+// КИРПИЧИК 1: ТОЧНАЯ СТРЕЛКА АПГРЕЙДЕРА (6 ОБОРОТОВ)
+// ==========================================
+let isUpgrading = false;
+runUpgrade = function() {
+    if (isUpgrading) return;
+    const chance = updateUpgWheel();
+    if (chance <= 0) return alert('Выбери ставку и цель дороже ставки!');
+    if (upgFrom.type === 'bal' && balance < upgFrom.price) return alert('Не хватает Д.!');
+
+    isUpgrading = true;
+    if (upgFrom.type === 'bal') balance -= upgFrom.price;
+    else { inventory.splice(upgFrom.idx, 1); }
+    saveStats();
+
+    const godLuck = document.getElementById('god-luck') && document.getElementById('god-luck').checked;
+    const win = godLuck ? (Math.random() * 100 < 95) : (Math.random() * 100 < chance);
+
+    const winDeg = (chance / 100) * 360;
+    const targetPoint = win
+        ? (Math.random() * (winDeg - 8) + 4)
+        : (winDeg + Math.random() * (352 - winDeg) + 4);
+
+    wheelRot = (Math.floor(wheelRot / 360) + 6) * 360 + (180 - targetPoint);
+    document.getElementById('wheel-circle').style.transform = 'rotate(' + wheelRot + 'deg)';
+
+    setTimeout(() => {
+        isUpgrading = false;
+        addTurnover(upgFrom.price, win);
+        if (win) {
+            if (upgTo.type === 'gift') { inventory.push(upgTo.gift); saveStats(); pushLive("Ты", upgTo.gift); }
+            else { balance += upgTo.price; saveStats(); }
+            document.getElementById('upg-status').innerText = '🎉 УСПЕХ! Получено: ' + upgTo.name;
+        } else {
+            document.getElementById('upg-status').innerText = '💥 Не повезло в ' + (100 - chance) + '%...';
+        }
+        upgFrom = null;
+        document.getElementById('slot-from-val').innerText = 'Выбрать';
+        document.getElementById('upg-bet-input').value = '';
+        renderUpgradeUI();
+    }, 1250);
+};
+// ==========================================
+// КИРПИЧИК 2: ВЫИГРЫШ В Д. (₽) И КНОПКА «В АПГРЕЙД»
+// ==========================================
+(function initBrick2() {
+    const betInp = document.getElementById('upg-bet-input');
+    if (betInp && !document.getElementById('upg-target-cash')) {
+        const targetInp = document.createElement('input');
+        targetInp.type = 'number';
+        targetInp.id = 'upg-target-cash';
+        targetInp.placeholder = 'Или желаемый выигрыш в Д. (₽) на баланс';
+        targetInp.oninput = function() {
+            const val = parseFloat(targetInp.value);
+            if (val > 0) {
+                upgTo = { type: 'cash', price: val, name: val + ' Д. (₽)', icon: '💎' };
+                document.getElementById('slot-to-val').innerText = '💎 ' + val + ' Д.';
+                document.getElementById('wheel-center-icon').innerText = '💎';
+                document.getElementById('wheel-center-text').innerText = val + ' Д. на баланс';
+            } else {
+                upgTo = null;
+                document.getElementById('slot-to-val').innerText = 'Выбрать';
+            }
+            updateUpgWheel();
+        };
+        betInp.insertAdjacentElement('afterend', targetInp);
+    }
+
+    const dropBox = document.getElementById('multi-drop-result');
+    const sellGrid = dropBox ? dropBox.querySelector('.sell-grid') : null;
+    if (sellGrid && !document.getElementById('fast-upg-btn')) {
+        const fastBtn = document.createElement('button');
+        fastBtn.id = 'fast-upg-btn';
+        fastBtn.className = 'btn btn-gold';
+        fastBtn.style.marginBottom = '8px';
+        fastBtn.innerText = '⚙️ Сразу в Апгрейд';
+        fastBtn.onclick = sendDropToUpgrade;
+        dropBox.insertBefore(fastBtn, sellGrid);
+    }
+})();
+
+setUpgMult = function(m) {
+    if (!upgFrom) return alert('Сначала выбери ставку или подарок слева!');
+    const targetPrice = Math.round(upgFrom.price * m);
+    const targetInp = document.getElementById('upg-target-cash');
+    if (targetInp) {
+        targetInp.value = targetPrice;
+        targetInp.oninput();
+    }
+};
+
+const origPickUpgTo = pickUpgTo;
+pickUpgTo = function(id) {
+    const targetInp = document.getElementById('upg-target-cash');
+    if (targetInp) targetInp.value = '';
+    origPickUpgTo(id);
+};
+
+function sendDropToUpgrade() {
+    if (!lastWonBatch || lastWonBatch.length === 0) return;
+    lastWonBatch.sort((a, b) => b.price - a.price);
+    inventory.push(...lastWonBatch);
+    const targetIdx = inventory.length - lastWonBatch.length;
+    lastWonBatch = [];
+    saveStats();
+    document.getElementById('multi-drop-result').style.display = 'none';
+    openGame('upgrade');
+    pickUpgFrom(targetIdx);
+}
+// ==========================================
+// КИРПИЧИК 3: ВКЛАДКА «БАНК», СТАРТ 0 Д. И PIN 2013
+// ==========================================
+(function initBrick3() {
+    if (!localStorage.getItem('dy_v3_init')) {
+        balance = 0;
+        localStorage.setItem('dy_v3_init', '1');
+        saveStats();
+    }
+    const bonusBtn = document.querySelector('.bonus-mini-btn');
+    if (bonusBtn) bonusBtn.style.display = 'none';
+
+    const nav = document.querySelector('.bottom-nav');
+    if (nav && !document.getElementById('nav-bank')) {
+        const bankBtn = document.createElement('button');
+        bankBtn.id = 'nav-bank';
+        bankBtn.innerText = 'Банк';
+        bankBtn.onclick = function() { switchTab('bank', this); };
+        nav.appendChild(bankBtn);
+    }
+
+    if (nav && !document.getElementById('tab-bank')) {
+        const bankTab = document.createElement('div');
+        bankTab.id = 'tab-bank';
+        bankTab.className = 'tab';
+        bankTab.innerHTML =
+            '<h2 class="section-title">Банк</h2>' +
+            '<div class="card">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                    '<h3 style="margin:0;">💸 Микрозайм</h3>' +
+                    '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:3px 8px;border-radius:10px;font-size:11px;font-weight:700;">×1.3 в день</span>' +
+                '</div>' +
+                '<p class="sub">Возьми любую сумму в долг. Каждый день сумма долга умножается на 1.3!</p>' +
+                '<div id="loan-active-box" style="display:none;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);padding:12px;border-radius:16px;margin-bottom:10px;">' +
+                    '<div style="font-size:12px;color:#fca5a5;">Текущий долг (прошло дней: <b id="loan-days">0</b>):</div>' +
+                    '<div style="font-size:26px;font-weight:900;color:#f87171;margin:4px 0;"><span id="loan-current-debt">0</span> Д.</div>' +
+                    '<button class="btn btn-green" onclick="repayLoan()">Оплатить с баланса</button>' +
+                '</div>' +
+                '<div id="loan-take-box">' +
+                    '<input type="number" id="loan-amount-input" value="100" min="10" max="5000" placeholder="Сколько взять (от 10 до 5000 Д.)">' +
+                    '<button class="btn btn-red" style="background:#ef4444;color:#fff;" onclick="takeLoan()">Взять микрозайм</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="card">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                    '<h3 style="margin:0;">🏦 Накопительный вклад</h3>' +
+                    '<span style="background:rgba(34,197,94,0.2);color:#86efac;border:1px solid rgba(34,197,94,0.4);padding:3px 8px;border-radius:10px;font-size:11px;font-weight:700;">+1.3% в день</span>' +
+                '</div>' +
+                '<p class="sub">Минимальный вклад — 100 Д. (≈ 1.3–2 Д. в день со сотни, с 10 000 Д. — 130 Д./день).</p>' +
+                '<div id="deposit-active-box" style="display:none;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);padding:12px;border-radius:16px;margin-bottom:10px;">' +
+                    '<div style="font-size:12px;color:#86efac;">На вкладе сейчас (дней: <b id="dep-days">0</b>):</div>' +
+                    '<div style="font-size:26px;font-weight:900;color:#4ade80;margin:4px 0;"><span id="dep-current-val">0</span> Д.</div>' +
+                    '<button class="btn btn-gold" onclick="withdrawDeposit()">Снять вклад с процентами</button>' +
+                '</div>' +
+                '<div id="deposit-open-box">' +
+                    '<input type="number" id="dep-amount-input" value="100" min="100" placeholder="Сумма вклада (от 100 Д.)">' +
+                    '<button class="btn btn-green" onclick="openDeposit()">Открыть вклад</button>' +
+                '</div>' +
+            '</div>';
+        nav.parentNode.insertBefore(bankTab, nav);
+    }
+})();
+
+const origSwitchTab3 = switchTab;
+switchTab = function(tabId, btn) {
+    origSwitchTab3(tabId, btn);
+    if (tabId === 'bank') renderBank();
+};
+
+function renderBank() {
+    const loan = JSON.parse(localStorage.getItem('dy_loan') || 'null');
+    if (loan) {
+        const days = Math.floor((Date.now() - loan.time) / 86400000);
+        const currentDebt = Math.ceil(loan.amount * Math.pow(1.3, days));
+        document.getElementById('loan-days').innerText = days;
+        document.getElementById('loan-current-debt').innerText = currentDebt;
+        document.getElementById('loan-active-box').style.display = 'block';
+        document.getElementById('loan-take-box').style.display = 'none';
+    } else {
+        document.getElementById('loan-active-box').style.display = 'none';
+        document.getElementById('loan-take-box').style.display = 'block';
+    }
+
+    const dep = JSON.parse(localStorage.getItem('dy_dep') || 'null');
+    if (dep) {
+        const days = Math.floor((Date.now() - dep.time) / 86400000);
+        const currentVal = +(dep.amount * Math.pow(1.013, days)).toFixed(2);
+        document.getElementById('dep-days').innerText = days;
+        document.getElementById('dep-current-val').innerText = currentVal;
+        document.getElementById('deposit-active-box').style.display = 'block';
+        document.getElementById('deposit-open-box').style.display = 'none';
+    } else {
+        document.getElementById('deposit-active-box').style.display = 'none';
+        document.getElementById('deposit-open-box').style.display = 'block';
+    }
+}
+
+function takeLoan() {
+    const amt = parseInt(document.getElementById('loan-amount-input').value);
+    if (isNaN(amt) || amt < 10 || amt > 5000) return alert('Введи сумму от 10 до 5000 Д.');
+    localStorage.setItem('dy_loan', JSON.stringify({ amount: amt, time: Date.now() }));
+    balance += amt; saveStats(); renderBank();
+    alert('Выдан микрозайм +' + amt + ' Д.! Каждый день долг умножается на ×1.3.');
+}
+
+function repayLoan() {
+    const loan = JSON.parse(localStorage.getItem('dy_loan') || 'null');
+    if (!loan) return;
+    const days = Math.floor((Date.now() - loan.time) / 86400000);
+    const currentDebt = Math.ceil(loan.amount * Math.pow(1.3, days));
+    if (balance < currentDebt) return alert('Не хватает средств! Нужно ' + currentDebt + ' Д.');
+    balance -= currentDebt;
+    localStorage.removeItem('dy_loan');
+    saveStats(); renderBank();
+    alert('Долг полностью погашен!');
+}
+
+function openDeposit() {
+    const amt = parseFloat(document.getElementById('dep-amount-input').value);
+    if (isNaN(amt) || amt < 100) return alert('Минимальный вклад — 100 Д.');
+    if (balance < amt) return alert('Не хватает Д. на балансе!');
+    balance -= amt;
+    localStorage.setItem('dy_dep', JSON.stringify({ amount: amt, time: Date.now() }));
+    saveStats(); renderBank();
+}
+
+function withdrawDeposit() {
+    const dep = JSON.parse(localStorage.getItem('dy_dep') || 'null');
+    if (!dep) return;
+    const days = Math.floor((Date.now() - dep.time) / 86400000);
+    const currentVal = +(dep.amount * Math.pow(1.013, days)).toFixed(2);
+    balance += currentVal;
+    localStorage.removeItem('dy_dep');
+    saveStats(); renderBank();
+    alert('Вклад снят! На баланс зачислено ' + currentVal + ' Д.');
+}
+
+secretTap = function() {
+    tapCount++; clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+    if (tapCount >= 5) {
+        tapCount = 0;
+        if (prompt("PIN разработчика:") === "2013") switchTab('dev', null);
+    }
+};
+
+devGeneratePromo = function() {
+    const amt = parseInt(document.getElementById('dev-promo-amount').value);
+    if (isNaN(amt) || amt <= 0) return;
+    const rnd = Math.random().toString(36).substring(2, 5).toUpperCase();
+    const code = 'DOLG-' + amt + '-' + rnd + '-' + makeHash(amt + '-' + rnd);
+    const out = document.getElementById('dev-promo-result');
+    out.style.display = 'block';
+    out.style.cursor = 'pointer';
+    out.innerText = code + ' (нажми чтобы скопировать)';
+    out.onclick = () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(code);
+        alert('Код ' + code + ' скопирован!');
+    };
+};
