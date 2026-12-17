@@ -847,3 +847,4 @@ devGeneratePromo = function() {
         if (navigator.clipboard) navigator.clipboard.writeText(code);
         alert('Код ' + code + ' скопирован!');
     };
+};
