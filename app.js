@@ -921,7 +921,7 @@ function makeVisualNode(imgName, fallbackEmoji, px) {
     emoji.innerText = fallbackEmoji;
     if (imgName) {
         const im = document.createElement('img');
-                im.src = 'img/' + imgName;
+        im.src = 'img/' + imgName;
         im.style.width = px + 'px';
         im.style.height = px + 'px';
         im.style.objectFit = 'contain';
