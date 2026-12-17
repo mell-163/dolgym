@@ -610,4 +610,78 @@ runUpgrade = function() {
         renderUpgradeUI();
     }, 1250);
 };
+// ==========================================
+// КИРПИЧИК 2: ВЫИГРЫШ В Д. (₽) И КНОПКА «В АПГРЕЙД»
+// ==========================================
+(function initBrick2() {
+    // 1. Добавляем поле ввода желаемого выигрыша в Д. (₽) на баланс
+    const betInp = document.getElementById('upg-bet-input');
+    if (betInp && !document.getElementById('upg-target-cash')) {
+        const targetInp = document.createElement('input');
+        targetInp.type = 'number';
+        targetInp.id = 'upg-target-cash';
+        targetInp.placeholder = 'Или желаемый выигрыш в Д. (₽) на баланс';
+        targetInp.oninput = function() {
+            const val = parseFloat(targetInp.value);
+            if (val > 0) {
+                upgTo = { type: 'cash', price: val, name: val + ' Д. (₽)', icon: '💎' };
+                document.getElementById('slot-to-val').innerText = '💎 ' + val + ' Д.';
+                document.getElementById('wheel-center-icon').innerText = '💎';
+                document.getElementById('wheel-center-text').innerText = val + ' Д. на баланс';
+            } else {
+                upgTo = null;
+                document.getElementById('slot-to-val').innerText = 'Выбрать';
+            }
+            updateUpgWheel();
+        };
+        betInp.insertAdjacentElement('afterend', targetInp);
+    }
+
+    // 2. Добавляем кнопку «Сразу в Апгрейд» после открытия кейса
+    const dropBox = document.getElementById('multi-drop-result');
+    const sellGrid = dropBox ? dropBox.querySelector('.sell-grid') : null;
+    if (sellGrid && !document.getElementById('fast-upg-btn')) {
+        const fastBtn = document.createElement('button');
+        fastBtn.id = 'fast-upg-btn';
+        fastBtn.className = 'btn btn-gold';
+        fastBtn.style.marginBottom = '8px';
+        fastBtn.innerText = '⚙️ Сразу в Апгрейд';
+        fastBtn.onclick = sendDropToUpgrade;
+        dropBox.insertBefore(fastBtn, sellGrid);
+    }
+})();
+
+// Множители ×1.2 .. ×8 ставят награду в Д. (₽) на баланс
+setUpgMult = function(m) {
+    if (!upgFrom) return alert('Сначала выбери ставку или подарок слева!');
+    const targetPrice = Math.round(upgFrom.price * m);
+    const targetInp = document.getElementById('upg-target-cash');
+    if (targetInp) {
+        targetInp.value = targetPrice;
+        targetInp.oninput();
+    }
+};
+
+// При выборе подарка справа очищаем поле денежной цели
+const origPickUpgTo = pickUpgTo;
+pickUpgTo = function(id) {
+    const targetInp = document.getElementById('upg-target-cash');
+    if (targetInp) targetInp.value = '';
+    origPickUpgTo(id);
+};
+
+// Перенос выбитого предмета из кейса сразу в Апгрейдер
+function sendDropToUpgrade() {
+    if (!lastWonBatch || lastWonBatch.length === 0) return;
+    lastWonBatch.sort((a, b) => b.price - a.price);
+    inventory.push(...lastWonBatch);
+    const targetIdx = inventory.length - lastWonBatch.length;
+    lastWonBatch = [];
+    saveStats();
+    document.getElementById('multi-drop-result').style.display = 'none';
+
+    openGame('upgrade');
+    pickUpgFrom(targetIdx);
+}
+
 
