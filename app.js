@@ -567,4 +567,47 @@ function redeemPromo() {
     balance += parseInt(p[1]); saveStats();
     alert(`🎉 Активировано +${p[1]} Д.!`);
 }
+// ==========================================
+// КИРПИЧИК 1: ТОЧНАЯ СТРЕЛКА TimeOFF (6 ОБОРОТОВ)
+// ==========================================
+runUpgrade = function() {
+    if (typeof isUpgrading !== 'undefined' && isUpgrading) return;
+    const chance = updateUpgWheel();
+    if (chance <= 0) return alert('Выбери ставку и цель дороже ставки!');
+    if (upgFrom.type === 'bal' && balance < upgFrom.price) return alert('Не хватает Д.!');
+
+    window.isUpgrading = true;
+    if (upgFrom.type === 'bal') balance -= upgFrom.price;
+    else { inventory.splice(upgFrom.idx, 1); }
+    saveStats();
+
+    const godLuck = document.getElementById('god-luck') && document.getElementById('god-luck').checked;
+    const win = godLuck ? (Math.random() * 100 < 95) : (Math.random() * 100 < chance);
+
+    // Поле А (0° .. winDeg) — выигрыш, Поле Б (winDeg .. 360°) — проигрыш
+    const winDeg = (chance / 100) * 360;
+    const targetPoint = win
+        ? (Math.random() * (winDeg - 8) + 4)             // Поле А (победа)
+        : (winDeg + Math.random() * (352 - winDeg) + 4); // Поле Б (проигрыш)
+
+    // Ровно 6 полных оборотов + остановка строго на нижней стрелке (180°)
+    wheelRot = (Math.floor(wheelRot / 360) + 6) * 360 + (180 - targetPoint);
+    document.getElementById('wheel-circle').style.transform = `rotate(${wheelRot}deg)`;
+
+    setTimeout(() => {
+        window.isUpgrading = false;
+        addTurnover(upgFrom.price, win);
+        if (win) {
+            if (upgTo.type === 'gift') { inventory.push(upgTo.gift); saveStats(); pushLive("Ты", upgTo.gift); }
+            else { balance += upgTo.price; saveStats(); }
+            document.getElementById('upg-status').innerText = `🎉 УСПЕХ! Получено: ${upgTo.name}`;
+        } else {
+            document.getElementById('upg-status').innerText = `💥 Не повезло в ${(100 - chance)}%...`;
+        }
+        upgFrom = null;
+        document.getElementById('slot-from-val').innerText = 'Выбрать';
+        document.getElementById('upg-bet-input').value = '';
+        renderUpgradeUI();
+    }, 1250);
+};
 
