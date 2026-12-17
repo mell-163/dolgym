@@ -17,8 +17,7 @@ function initTelegramUser() {
 }
 initTelegramUser();
 
-let GIFTS = [{ id: 1, name: "1 Д.", icon: "💎", price: 1, bg: "#0284c7"}];
-let CASES_DATA = [];
+let GIFTS = [], CASES_DATA = [];
 
 const RATES = {
     DOLG: { mult: 1, dec: 0 },
@@ -86,6 +85,7 @@ function openProfile() { switchTab('profile', null); renderProfileInv(); }
 
 const FAKE_NAMES = ["мишаня", "Mell_163", "Директор", "Саня_VI", "Кот_777", "Артём"];
 function pushLive(user, gift) {
+    if (!gift) return;
     const track = document.getElementById('live-track');
     const el = document.createElement('div');
     el.className = 'live-item';
