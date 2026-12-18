@@ -1554,3 +1554,92 @@ spinCase = function() {
 
     if (typeof renderCases === 'function') renderCases('all');
 })();
+// ==========================================
+// КИРПИЧИК 12: ВКЛАДКИ «TELEGRAM» И «АЗАРТ» + ЧИСТКА СТАРЫХ КЕЙСОВ
+// ==========================================
+(function finishAllCasesAndTabs() {
+    // 1. Добавляем недостающие предметы под чистыми номерами 401..402
+    const TG_BASE_ITEMS = [
+        { id: 401, name: "TG Paper Plane", icon: "✈️", price: 120, bg: "#0284c7" },
+        { id: 402, name: "TG Star", icon: "⭐️", price: 180, bg: "#ca8a04" }
+    ];
+    TG_BASE_ITEMS.forEach(it => {
+        if (!GIFTS.some(g => g.id === it.id)) GIFTS.push(it);
+    });
+
+    // 2. Задаём честные веса для вкладок «Telegram» и «Азарт»
+    WEIGHTS_MAP['c_tg_1'] = [{id:401,w:35},{id:402,w:30},{id:105,w:18},{id:110,w:10},{id:113,w:5},{id:118,w:2}];
+    WEIGHTS_MAP['c_tg_2'] = [{id:110,w:35},{id:113,w:30},{id:118,w:18},{id:121,w:10},{id:125,w:5},{id:128,w:2}];
+    WEIGHTS_MAP['c_tg_3'] = [{id:123,w:38},{id:125,w:28},{id:130,w:18},{id:132,w:11},{id:135,w:5}];
+
+    WEIGHTS_MAP['c_az_1'] = [{id:201,w:25},{id:203,w:15},{id:205,w:15},{id:101,w:15},{id:119,w:12},{id:121,w:8},{id:128,w:5},{id:134,w:5}];
+    WEIGHTS_MAP['c_az_2'] = [{id:101,w:50},{id:102,w:50}]; // Торт (60 Д.) или Пирог NFT (470 Д.)
+    WEIGHTS_MAP['c_az_3'] = [{id:205,w:20},{id:303,w:20},{id:108,w:20},{id:117,w:18},{id:128,w:12},{id:136,w:7},{id:138,w:3}];
+    WEIGHTS_MAP['c_az_4'] = [{id:201,w:50},{id:134,w:50}]; // Всё или ничего: 1 Д. (50%) или Plush Pepe 10 000 Д. (50%)
+
+    // 3. Добавляем кнопки вкладок «Telegram» и «Азарт» сразу после «Адского Бара»
+    const pills = document.querySelector('.filter-pills');
+    if (pills) {
+        if (!document.getElementById('pill-tg-new')) {
+            const b1 = document.createElement('button');
+            b1.id = 'pill-tg-new';
+            b1.className = 'pill';
+            b1.dataset.isNew = '1';
+            b1.innerText = 'Telegram';
+            b1.onclick = function() { filterCases('tg_new', this); };
+            pills.appendChild(b1);
+        }
+        if (!document.getElementById('pill-azart-new')) {
+            const b2 = document.createElement('button');
+            b2.id = 'pill-azart-new';
+            b2.className = 'pill';
+            b2.dataset.isNew = '1';
+            b2.innerText = 'Азарт';
+            b2.onclick = function() { filterCases('azart_new', this); };
+            pills.appendChild(b2);
+        }
+        // Скрываем все старые вкладки, оставляя только «Все» и 4 новые
+        pills.querySelectorAll('.pill').forEach(p => {
+            if (p.innerText.trim() !== 'Все' && !p.dataset.isNew) {
+                p.style.display = 'none';
+            }
+        });
+    }
+
+    // 4. Удаляем все старые кейсы (оставляем только наши новые isNew: true)
+    for (let i = CASES_DATA.length - 1; i >= 0; i--) {
+        if (!CASES_DATA[i].isNew) CASES_DATA.splice(i, 1);
+    }
+
+    // 5. Добавляем кейсы в «Telegram» и «Азарт»
+    const finalCases = [
+        { id: 'c_tg_1', cat: 'tg_new', isNew: true, title: 'Small thing', icon: '🧢', price: 200, drops: [401,402,105,110,113,118] },
+        { id: 'c_tg_2', cat: 'tg_new', isNew: true, title: 'Premium', icon: '🕶', price: 850, drops: [110,113,118,121,125,128] },
+        { id: 'c_tg_3', cat: 'tg_new', isNew: true, title: "Durov's fan", icon: '💎', price: 3000, drops: [123,125,130,132,135] },
+        { id: 'c_az_1', cat: 'azart_new', isNew: true, title: 'Соц. неравенство', icon: '⚖️', price: 100, drops: [201,203,205,101,119,121,128,134] },
+        { id: 'c_az_2', cat: 'azart_new', isNew: true, title: 'Торт или Пирог', icon: '🥧', price: 280, drops: [101,102] },
+        { id: 'c_az_3', cat: 'azart_new', isNew: true, title: 'Кот в мешке', icon: '🎲', price: 777, drops: [205,303,108,117,128,136,138] },
+        { id: 'c_az_4', cat: 'azart_new', isNew: true, title: 'Всё или ничего', icon: '🎰', price: 5000, drops: [201,134] }
+    ];
+    finalCases.forEach(fc => {
+        if (!CASES_DATA.some(c => c.id === fc.id)) CASES_DATA.push(fc);
+    });
+
+    // 6. Сортируем все 16 новых кейсов строго по возрастанию цены для вкладки «Все»
+    CASES_DATA.sort((a, b) => a.price - b.price);
+    if (typeof renderCases === 'function') renderCases('all');
+})();
+
+// Если в кейсе «Всё или ничего» выпал 1 Д. (id 201) — зачисляем его на баланс при нажатии «Оставить»
+const origKeepAllWon12 = keepAllWon;
+keepAllWon = function() {
+    let coins = 0;
+    const items = [];
+    lastWonBatch.forEach(g => {
+        if (g.isMoney) coins += g.price;
+        else items.push(g);
+    });
+    if (coins > 0) balance += coins;
+    lastWonBatch = items;
+    origKeepAllWon12();
+};
