@@ -1507,20 +1507,20 @@ spinCase = function() {
     });
 
     // 2. Задаём веса выпадения для 3 кейсов «Адского Бара»
-    WEIGHTS_MAP['c_bar1'] = [
+    WEIGHTS_MAP['c_hell1'] = [
         { id: 305, w: 35 }, // Champagne (130 Д.)
         { id: 109, w: 35 }, // Spiced Wine NFT (450 Д.)
         { id: 117, w: 20 }, // Berry Box NFT (950 Д.)
         { id: 122, w: 10 }  // Potion NFT (1 900 Д.)
     ];
-    WEIGHTS_MAP['c_bar2'] = [
+    WEIGHTS_MAP['c_hell2'] = [
         { id: 117, w: 35 }, // Berry Box NFT (950 Д.)
         { id: 122, w: 35 }, // Potion NFT (1 900 Д.)
         { id: 127, w: 20 }, // Hex Pot NFT (3 400 Д.)
         { id: 131, w: 7 },  // Love Potion NFT (6 200 Д.)
         { id: 133, w: 3 }   // Magic Potion NFT (9 000 Д.)
     ];
-    WEIGHTS_MAP['c_bar3'] = [
+    WEIGHTS_MAP['c_hell3'] = [
         { id: 131, w: 40 }, // Love Potion NFT (6 200 Д.)
         { id: 133, w: 32 }, // Magic Potion NFT (9 000 Д.)
         { id: 136, w: 18 }, // Astral Shard NFT (14 000 Д.)
@@ -1544,9 +1544,9 @@ spinCase = function() {
 
     // 4. Добавляем 3 кейса «Адского Бара»
     const hellCases = [
-        { id: 'c_bar3', cat: 'bar_new', isNew: true, title: 'Hellspirytus', icon: '🏺', price: 10000, drops: [131,133,136,137,138] },
-        { id: 'c_bar2', cat: 'bar_new', isNew: true, title: 'Medium Drink', icon: '🥃', price: 2500, drops: [117,122,127,131,133] },
-        { id: 'c_bar1', cat: 'bar_new', isNew: true, title: 'Welcome to Bar', icon: '🍺', price: 600, drops: [305,109,117,122] }
+        { id: 'c_hell3', cat: 'bar_new', isNew: true, title: 'Hellspirytus', icon: '🏺', price: 10000, drops: [131,133,136,137,138] },
+        { id: 'c_hell2', cat: 'bar_new', isNew: true, title: 'Medium Drink', icon: '🥃', price: 2500, drops: [117,122,127,131,133] },
+        { id: 'c_hell1', cat: 'bar_new', isNew: true, title: 'Welcome to Bar', icon: '🍺', price: 600, drops: [305,109,117,122] }
     ];
     hellCases.forEach(hc => {
         if (!CASES_DATA.some(c => c.id === hc.id)) CASES_DATA.unshift(hc);
