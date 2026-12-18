@@ -1041,3 +1041,107 @@ collectCow = function() {
     });
     quickBonus = function() {};
 })();
+// ==========================================
+// КИРПИЧИК 7: БАЗА ВСЕХ 35 NFT + КЕЙС «ТОРТ ИЛИ ПИРОГ»
+// ==========================================
+(function initAllNftsBrick() {
+    const ALL_NFTS = [
+        { id: 101, name: "Homemade Cake", icon: "🎂", img: "cake.png", price: 60, bg: "#b45309", nft: false },
+        { id: 102, name: "Easter Cake NFT", icon: "🥧", img: "easter_cake.png", price: 470, bg: "#9a3412", nft: true },
+        { id: 103, name: "Xmas Stocking", icon: "🧦", img: "xmas_stocking.png", price: 130, bg: "#991b1b", nft: true },
+        { id: 104, name: "Snow Mittens", icon: "🧤", img: "snow_mittens.png", price: 210, bg: "#0369a1", nft: true },
+        { id: 105, name: "Desk Calendar", icon: "📅", img: "desk_calendar.png", price: 260, bg: "#1e40af", nft: true },
+        { id: 106, name: "Winter Wreath", icon: "🌿", img: "winter_wreath.png", price: 300, bg: "#15803d", nft: true },
+        { id: 107, name: "Jingle Bells", icon: "🔔", img: "jingle_bells.png", price: 400, bg: "#a16207", nft: true },
+        { id: 108, name: "Hanging Star", icon: "🌟", img: "hanging_star.png", price: 410, bg: "#ca8a04", nft: true },
+        { id: 109, name: "Spiced Wine", icon: "🍷", img: "spiced_wine.png", price: 450, bg: "#881337", nft: true },
+        { id: 110, name: "Bow Tie", icon: "🎀", img: "bow_tie.png", price: 450, bg: "#991b1b", nft: true },
+        { id: 111, name: "Santa Hat", icon: "🎅", img: "santa_hat.png", price: 500, bg: "#b91c1c", nft: true },
+        { id: 112, name: "Snow Globe", icon: "🔮", img: "snow_globe.png", price: 560, bg: "#0284c7", nft: true },
+        { id: 113, name: "Top Hat", icon: "🎩", img: "top_hat.png", price: 700, bg: "#334155", nft: true },
+        { id: 114, name: "Sleigh Bell", icon: "🛷", img: "sleigh_bell.png", price: 720, bg: "#b91c1c", nft: true },
+        { id: 115, name: "Big Year", icon: "🎆", img: "big_year.png", price: 860, bg: "#6b21a8", nft: true },
+        { id: 116, name: "Lunar Snake", icon: "🐉", img: "lunar_snake.png", price: 950, bg: "#047857", nft: true },
+        { id: 117, name: "Berry Box", icon: "🫐", img: "berry_box.png", price: 950, bg: "#3730a3", nft: true },
+        { id: 118, name: "Neko Helmet", icon: "🐱", img: "neko_helmet.png", price: 950, bg: "#9d174d", nft: true },
+        { id: 119, name: "Snake Box", icon: "🐍", img: "snake_box.png", price: 1000, bg: "#15803d", nft: true },
+        { id: 120, name: "Tama Gadget", icon: "👾", img: "tama_gadget.png", price: 1500, bg: "#5b21b6", nft: true },
+        { id: 121, name: "Record Player", icon: "📀", img: "record_player.png", price: 1800, bg: "#b45309", nft: true },
+        { id: 122, name: "Potion", icon: "🧪", img: "potion.png", price: 1900, bg: "#065f46", nft: true },
+        { id: 123, name: "Swiss Watch", icon: "⌚️", img: "swiss_watch.png", price: 2200, bg: "#a16207", nft: true },
+        { id: 124, name: "Hoarse Horse", icon: "🐴", img: "hoarse_horse.png", price: 2300, bg: "#78350f", nft: true },
+        { id: 125, name: "Vintage Cigar", icon: "🚬", img: "vintage_cigar.png", price: 2600, bg: "#78350f", nft: true },
+        { id: 126, name: "Trojan Horse", icon: "🐎", img: "trojan_horse.png", price: 3200, bg: "#92400e", nft: true },
+        { id: 127, name: "Hex Pot", icon: "⚗️", img: "hex_pot.png", price: 3400, bg: "#5b21b6", nft: true },
+        { id: 128, name: "Durov's Cap", icon: "🧢", img: "durov_cap.png", price: 3800, bg: "#1d4ed8", nft: true },
+        { id: 129, name: "Plush Pepe Winter", icon: "🐸", img: "pepe_winter.png", price: 4000, bg: "#15803d", nft: true },
+        { id: 130, name: "Loot Bag", icon: "💰", img: "loot_bag.png", price: 4500, bg: "#15803d", nft: true },
+        { id: 131, name: "Love Potion", icon: "💘", img: "love_potion.png", price: 6200, bg: "#9d174d", nft: true },
+        { id: 132, name: "Heroic Helmet", icon: "🪖", img: "heroic_helmet.png", price: 7500, bg: "#c2410c", nft: true },
+        { id: 133, name: "Magic Potion", icon: "🍶", img: "magic_potion.png", price: 9000, bg: "#1e40af", nft: true },
+        { id: 134, name: "Plush Pepe Classic", icon: "🐸", img: "pepe_classic.png", price: 10000, bg: "#15803d", nft: true },
+        { id: 135, name: "Durov's Cap Black", icon: "🖤", img: "durov_cap_black.png", price: 13000, bg: "#1e293b", nft: true },
+        { id: 136, name: "Astral Shard", icon: "🧊", img: "astral_shard.png", price: 14000, bg: "#0369a1", nft: true },
+        { id: 137, name: "Eternal Rose", icon: "🥀", img: "eternal_rose.png", price: 25000, bg: "#9f1239", nft: true },
+        { id: 138, name: "Diamond Ring", icon: "💎", img: "diamond_ring.png", price: 45000, bg: "#1d4ed8", nft: true }
+    ];
+
+    ALL_NFTS.forEach(item => {
+        if (!GIFTS.some(g => g.id === item.id)) GIFTS.push(item);
+    });
+
+    if (!CASES_DATA.some(c => c.id === 'c_cake_pie')) {
+        CASES_DATA.push({
+            id: 'c_cake_pie',
+            cat: 'cheap',
+            title: 'Торт или Пирог',
+            icon: '🥧',
+            price: 280,
+            drops: [101, 102]
+        });
+    }
+
+    if (typeof renderCases === 'function') renderCases('all');
+})();
+
+// Добавляем фильтр «Только NFT» в Апгрейдер
+let upgNftOnly = false;
+const origRenderUpgradeUI7 = renderUpgradeUI;
+renderUpgradeUI = function() {
+    if (upgMode !== 'to') return origRenderUpgradeUI7();
+    const grid = document.getElementById('upg-items-grid');
+    const title = document.getElementById('picker-title');
+    title.innerHTML = '';
+
+    const lbl = document.createElement('span');
+    lbl.innerText = 'Выбери цель: ';
+    const btn = document.createElement('button');
+    btn.className = 'pill';
+    btn.style.padding = '2px 8px';
+    btn.style.fontSize = '11px';
+    btn.innerText = upgNftOnly ? 'Показать все' : 'Только NFT';
+    btn.onclick = function() { upgNftOnly = !upgNftOnly; renderUpgradeUI(); };
+    title.appendChild(lbl);
+    title.appendChild(btn);
+
+    grid.innerHTML = '';
+    const list = GIFTS.filter(g => !upgNftOnly || g.nft);
+    list.forEach(g => {
+        const it = document.createElement('div');
+        it.className = 'mini-item';
+        it.onclick = function() { pickUpgTo(g.id); };
+
+        const ic = document.createElement('div');
+        ic.innerText = g.icon;
+        const nm = document.createElement('b');
+        nm.innerText = g.name;
+        const pr = document.createElement('div');
+        pr.innerText = g.price + ' Д.';
+
+        it.appendChild(ic);
+        it.appendChild(nm);
+        it.appendChild(pr);
+        grid.appendChild(it);
+    });
+    updateUpgWheel();
+};
