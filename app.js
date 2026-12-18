@@ -1336,3 +1336,56 @@ spinCase = function() {
         document.getElementById('multi-drop-result').style.display = 'block';
     }, dur + 150);
 };
+// ==========================================
+// КИРПИЧИК 8.1: ФИКС ВСЕХ 3 КЕЙСОВ В «КОПЕЙКАХ» И БЕСПЛАТНОГО КЕЙСА
+// ==========================================
+(function fixKopeikiAndFree() {
+    // 1. Возвращаем старые 1-4 предметы, чтобы бесплатный кейс снова крутился без сбоев
+    const RESTORE_OLD = [
+        { id: 1, name: "Мишка", icon: "🧸", price: 17, bg: "#78350f" },
+        { id: 2, name: "Сердце", icon: "❤️", price: 25, bg: "#881337" },
+        { id: 3, name: "Леденец", icon: "🍭", price: 38, bg: "#701a75" },
+        { id: 4, name: "Кепка ТГ", icon: "🧢", price: 60, bg: "#1e3a8a" }
+    ];
+    RESTORE_OLD.forEach(old => {
+        const g = GIFTS.find(x => x.id === old.id);
+        if (g) { delete g.isMoney; Object.assign(g, old); }
+    });
+
+    // 2. Добавляем предметы для «Копеек» под чистыми номерами 201..211
+    const NEW_KOPEIKI_ITEMS = [
+        { id: 201, name: "1 Д. (TON)", icon: "💎", price: 1, bg: "#0284c7", isMoney: true },
+        { id: 202, name: "3 Д. (TON)", icon: "💎", price: 3, bg: "#0284c7", isMoney: true },
+        { id: 203, name: "5 Д. (TON)", icon: "💎", price: 5, bg: "#0284c7", isMoney: true },
+        { id: 204, name: "Heart", icon: "❤️", price: 12, bg: "#991b1b" },
+        { id: 205, name: "Teddy Bear", icon: "🧸", price: 17, bg: "#92400e" },
+        { id: 206, name: "Rose", icon: "🌹", price: 25, bg: "#9f1239" },
+        { id: 207, name: "Lol Pop", icon: "🍭", price: 45, bg: "#9d174d" },
+        { id: 208, name: "Bouquet", icon: "💐", price: 75, bg: "#be123c" },
+        { id: 209, name: "Rocket", icon: "🚀", price: 110, bg: "#1d4ed8" },
+        { id: 210, name: "Star Trophy", icon: "🏆", price: 180, bg: "#b45309" },
+        { id: 211, name: "Ring", icon: "💍", price: 320, bg: "#1e40af" }
+    ];
+    NEW_KOPEIKI_ITEMS.forEach(it => {
+        if (!GIFTS.some(g => g.id === it.id)) GIFTS.push(it);
+    });
+
+    // 3. Обновляем веса для всех 3 кейсов в «Копейках»
+    WEIGHTS_MAP['c_dev1'] = [{id:201,w:25},{id:202,w:25},{id:203,w:20},{id:204,w:15},{id:205,w:10},{id:101,w:5}];
+    WEIGHTS_MAP['c_dev2'] = [{id:204,w:30},{id:205,w:28},{id:206,w:20},{id:207,w:14},{id:208,w:8}];
+    WEIGHTS_MAP['c_dev3'] = [{id:207,w:30},{id:208,w:28},{id:209,w:20},{id:210,w:14},{id:211,w:8}];
+
+    // 4. Гарантируем, что все 3 кейса лежат в категории cheap_new
+    const threeCases = [
+        { id: 'c_dev1', cat: 'cheap_new', isNew: true, title: 'Мелочь из кармана', icon: '🎒', price: 10, drops: [201,202,203,204,205,101] },
+        { id: 'c_dev2', cat: 'cheap_new', isNew: true, title: 'Первый разгон', icon: '⚡️', price: 25, drops: [204,205,206,207,208] },
+        { id: 'c_dev3', cat: 'cheap_new', isNew: true, title: 'Уверенный старт', icon: '🚀', price: 75, drops: [207,208,209,210,211] }
+    ];
+    threeCases.forEach(tc => {
+        const idx = CASES_DATA.findIndex(c => c.id === tc.id);
+        if (idx !== -1) CASES_DATA[idx] = tc;
+        else CASES_DATA.unshift(tc);
+    });
+
+    if (typeof renderCases === 'function') renderCases('all');
+})();
