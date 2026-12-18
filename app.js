@@ -1389,3 +1389,62 @@ spinCase = function() {
 
     if (typeof renderCases === 'function') renderCases('all');
 })();
+// ==========================================
+// КИРПИЧИК 9: ВКЛАДКА «НОВОГОДНИЙ ЗАВОЗ» (3 КЕЙСА)
+// ==========================================
+(function addNewYearTab() {
+    // 1. Добавляем недостающие базовые зимние предметы под чистыми номерами 301..308
+    const NY_BASE_ITEMS = [
+        { id: 301, name: "New Year's Bear", icon: "🧸", price: 17, bg: "#991b1b" },
+        { id: 302, name: "Cookie Heart", icon: "🍪", price: 25, bg: "#78350f" },
+        { id: 303, name: "Candy Cane", icon: "🍬", price: 38, bg: "#b91c1c" },
+        { id: 304, name: "Party Sparkler", icon: "✨", price: 65, bg: "#a16207" },
+        { id: 305, name: "Champagne", icon: "🍾", price: 130, bg: "#a16207" },
+        { id: 306, name: "Holiday Drink", icon: "🥂", price: 95, bg: "#b45309" },
+        { id: 307, name: "Ginger Cookie", icon: "🍪", price: 160, bg: "#92400e" },
+        { id: 308, name: "Christmas Tree", icon: "🎄", price: 260, bg: "#166534" }
+    ];
+    NY_BASE_ITEMS.forEach(it => {
+        if (!GIFTS.some(g => g.id === it.id)) GIFTS.push(it);
+    });
+
+    // 2. Задаём честные веса шансов для 3 новогодних кейсов
+    WEIGHTS_MAP['c_ny1'] = [
+        {id:301,w:32},{id:302,w:25},{id:303,w:18},{id:304,w:10},
+        {id:103,w:5},{id:104,w:4},{id:106,w:3},{id:107,w:2},{id:111,w:1}
+    ];
+    WEIGHTS_MAP['c_ny2'] = [
+        {id:305,w:30},{id:306,w:25},{id:307,w:20},{id:308,w:10},
+        {id:108,w:5},{id:112,w:4},{id:114,w:3},{id:115,w:2},{id:119,w:1}
+    ];
+    WEIGHTS_MAP['c_ny3'] = [
+        {id:106,w:40},{id:107,w:35},{id:116,w:10},{id:120,w:6},
+        {id:124,w:4},{id:126,w:3},{id:129,w:2}
+    ];
+
+    // 3. Добавляем кнопку вкладки «Новогодний завоз» сразу после «Копеек»
+    const pills = document.querySelector('.filter-pills');
+    if (pills && !document.getElementById('pill-ny-new')) {
+        const b = document.createElement('button');
+        b.id = 'pill-ny-new';
+        b.className = 'pill';
+        b.dataset.isNew = '1';
+        b.innerText = 'Новогодний завоз';
+        b.onclick = function() { filterCases('ny_new', this); };
+        const kopBtn = document.getElementById('pill-cheap');
+        if (kopBtn && kopBtn.nextSibling) pills.insertBefore(b, kopBtn.nextSibling);
+        else pills.appendChild(b);
+    }
+
+    // 4. Добавляем 3 кейса (в обратном порядке unshift, чтобы встали по возрастанию: 45 -> 130 -> 500)
+    const nyCases = [
+        { id: 'c_ny3', cat: 'ny_new', isNew: true, title: 'Гулять так гулять', icon: '👑', price: 500, drops: [106,107,116,120,124,126,129] },
+        { id: 'c_ny2', cat: 'ny_new', isNew: true, title: 'Бой Курантов', icon: '🎄', price: 130, drops: [305,306,307,308,108,112,114,115,119] },
+        { id: 'c_ny1', cat: 'ny_new', isNew: true, title: 'Зимний Старт', icon: '❄️', price: 45, drops: [301,302,303,304,103,104,106,107,111] }
+    ];
+    nyCases.forEach(nc => {
+        if (!CASES_DATA.some(c => c.id === nc.id)) CASES_DATA.unshift(nc);
+    });
+
+    if (typeof renderCases === 'function') renderCases('all');
+})();
