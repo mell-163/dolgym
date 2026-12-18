@@ -836,3 +836,70 @@ devGeneratePromo = function() {
         alert('Код ' + code + ' скопирован!');
     };
 };
+// ==========================================
+// КИРПИЧИК 4: КРЕДИТ (ОТ 10 ДО БЕСКОНЕЧНОСТИ)
+// ==========================================
+(function initCreditBrick() {
+    const bankTab = document.getElementById('tab-bank');
+    if (bankTab && !document.getElementById('credit-card-box')) {
+        const card = document.createElement('div');
+        card.id = 'credit-card-box';
+        card.className = 'card';
+        card.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                '<h3 style="margin:0;">🏛 Кредит (без лимита)</h3>' +
+                '<span style="background:rgba(168,85,247,0.2);color:#d8b4fe;border:1px solid rgba(168,85,247,0.4);padding:3px 8px;border-radius:10px;font-size:11px;font-weight:700;">×1.15 в день</span>' +
+            '</div>' +
+            '<p class="sub">Любая сумма от 10 Д. до бесконечности. Каждый день долг по кредиту умножается на 1.15.</p>' +
+            '<div id="credit-active-box" style="display:none;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);padding:12px;border-radius:16px;margin-bottom:10px;">' +
+                '<div style="font-size:12px;color:#d8b4fe;">Долг по кредиту (прошло дней: <b id="credit-days">0</b>):</div>' +
+                '<div style="font-size:26px;font-weight:900;color:#c084fc;margin:4px 0;"><span id="credit-current-debt">0</span> Д.</div>' +
+                '<button class="btn btn-green" onclick="repayCredit()">Погасить кредит с баланса</button>' +
+            '</div>' +
+            '<div id="credit-take-box">' +
+                '<input type="number" id="credit-amount-input" value="10000" min="10" placeholder="Любая сумма (от 10 Д. до ∞)">' +
+                '<button class="btn btn-purple" onclick="takeCredit()">Оформить кредит</button>' +
+            '</div>';
+        bankTab.appendChild(card);
+    }
+})();
+
+const origRenderBank4 = renderBank;
+renderBank = function() {
+    origRenderBank4();
+    const cred = JSON.parse(localStorage.getItem('dy_credit') || 'null');
+    if (cred) {
+        const days = Math.floor((Date.now() - cred.time) / 86400000);
+        const currentDebt = Math.ceil(cred.amount * Math.pow(1.15, days));
+        document.getElementById('credit-days').innerText = days;
+        document.getElementById('credit-current-debt').innerText = currentDebt;
+        document.getElementById('credit-active-box').style.display = 'block';
+        document.getElementById('credit-take-box').style.display = 'none';
+    } else {
+        document.getElementById('credit-active-box').style.display = 'none';
+        document.getElementById('credit-take-box').style.display = 'block';
+    }
+};
+
+function takeCredit() {
+    const amt = parseFloat(document.getElementById('credit-amount-input').value);
+    if (isNaN(amt) || amt < 10 || !isFinite(amt)) return alert('Введи сумму от 10 Д. и выше!');
+    localStorage.setItem('dy_credit', JSON.stringify({ amount: amt, time: Date.now() }));
+    balance += amt;
+    saveStats();
+    renderBank();
+    alert('Кредит на ' + amt + ' Д. одобрен! Ставка: ×1.15 в день.');
+}
+
+function repayCredit() {
+    const cred = JSON.parse(localStorage.getItem('dy_credit') || 'null');
+    if (!cred) return;
+    const days = Math.floor((Date.now() - cred.time) / 86400000);
+    const currentDebt = Math.ceil(cred.amount * Math.pow(1.15, days));
+    if (balance < currentDebt) return alert('Не хватает средств! Для закрытия кредита нужно ' + currentDebt + ' Д.');
+    balance -= currentDebt;
+    localStorage.removeItem('dy_credit');
+    saveStats();
+    renderBank();
+    alert('Кредит полностью закрыт!');
+}
