@@ -903,3 +903,130 @@ function repayCredit() {
     renderBank();
     alert('Кредит полностью закрыт!');
 }
+// ==========================================
+// КИРПИЧИК 5: КОЛЛЕКТОРЫ И ОГРАНИЧЕНИЯ ЗА НЕУПЛАТУ
+// ==========================================
+function getTotalDebt() {
+    let total = 0;
+    const loan = JSON.parse(localStorage.getItem('dy_loan') || 'null');
+    if (loan) {
+        const d1 = Math.floor((Date.now() - loan.time) / 86400000);
+        total += Math.ceil(loan.amount * Math.pow(1.3, d1));
+    }
+    const cred = JSON.parse(localStorage.getItem('dy_credit') || 'null');
+    if (cred) {
+        const d2 = Math.floor((Date.now() - cred.time) / 86400000);
+        total += Math.ceil(cred.amount * Math.pow(1.15, d2));
+    }
+    return total;
+}
+
+function applyCollectorTax(winAmount) {
+    const debt = getTotalDebt();
+    if (debt <= 0 || winAmount <= 0) return winAmount;
+
+    const halfWin = +(winAmount * 0.5).toFixed(2);
+    let toTake = Math.min(debt, halfWin);
+    const leftForPlayer = +(winAmount - toTake).toFixed(2);
+    const takenTotal = toTake;
+
+    // 1. Сначала списываем в счёт Микрозайма
+    const loan = JSON.parse(localStorage.getItem('dy_loan') || 'null');
+    if (loan && toTake > 0) {
+        const d1 = Math.floor((Date.now() - loan.time) / 86400000);
+        const loanDebt = Math.ceil(loan.amount * Math.pow(1.3, d1));
+        if (toTake >= loanDebt) {
+            toTake -= loanDebt;
+            localStorage.removeItem('dy_loan');
+        } else {
+            loan.amount = +((loanDebt - toTake) / Math.pow(1.3, d1)).toFixed(2);
+            localStorage.setItem('dy_loan', JSON.stringify(loan));
+            toTake = 0;
+        }
+    }
+
+    // 2. Если остались удержанные средства — гасим Кредит
+    const cred = JSON.parse(localStorage.getItem('dy_credit') || 'null');
+    if (cred && toTake > 0) {
+        const d2 = Math.floor((Date.now() - cred.time) / 86400000);
+        const credDebt = Math.ceil(cred.amount * Math.pow(1.15, d2));
+        if (toTake >= credDebt) {
+            toTake -= credDebt;
+            localStorage.removeItem('dy_credit');
+        } else {
+            cred.amount = +((credDebt - toTake) / Math.pow(1.15, d2)).toFixed(2);
+            localStorage.setItem('dy_credit', JSON.stringify(cred));
+            toTake = 0;
+        }
+    }
+
+    const rem = getTotalDebt();
+    if (rem <= 0) {
+        setTimeout(() => alert('🎉 Коллекторы удержали ' + takenTotal + ' Д. — и всё, ты свободен! Можешь снова сливать баланс без ограничений.'), 200);
+    } else {
+        setTimeout(() => alert('🚨 Тук-тук! Коллекторы забрали половину выигрыша (' + takenTotal + ' Д.) в счёт долга. Остаток: ' + rem + ' Д. — крути дальше, мы следим!'), 200);
+    }
+    return leftForPlayer;
+}
+
+// Запрет на кейсы дороже 500 Д. при долге
+const origSpinCase5 = spinCase;
+spinCase = function() {
+    const debt = getTotalDebt();
+    if (debt > 0 && activeCase && activeCase.price > 500) {
+        return alert('⛔️ Куда на VIP-кейсы с голым задом и долгом в ' + debt + ' Д.? Для должников лимит строго до 500 Д.!');
+    }
+    origSpinCase5();
+};
+
+// Запрет на Апгрейдер дороже 500 Д. при долге
+const origRunUpgrade5 = runUpgrade;
+runUpgrade = function() {
+    const debt = getTotalDebt();
+    if (debt > 0 && upgFrom && upgFrom.price > 500) {
+        return alert('👮‍♂️ Руки прочь от тяжёлого люкса! Пока висит долг (' + debt + ' Д.), в Апгрейдере крутим только мелочь до 500 Д.');
+    }
+    if (debt > 0 && upgTo && upgTo.price > 500) {
+        return alert('👮‍♂️ Куда замахнулся с долгом (' + debt + ' Д.)? Цель в Апгрейдере строго до 500 Д.!');
+    }
+    origRunUpgrade5();
+};
+
+// Удержание 50% при продаже дропа из кейсов, профиля и в Коровке
+const origSellAllWon5 = sellAllWon;
+sellAllWon = function(cur) {
+    if (getTotalDebt() > 0 && lastWonBatch && lastWonBatch.length > 0) {
+        const sum = lastWonBatch.reduce((s, g) => s + g.price, 0);
+        balance += applyCollectorTax(sum);
+        lastWonBatch = []; saveStats();
+        document.getElementById('currency-select').value = cur; renderBalance();
+        document.getElementById('multi-drop-result').style.display = 'none';
+        return;
+    }
+    origSellAllWon5(cur);
+};
+
+const origSellFromProfile5 = sellFromProfile;
+sellFromProfile = function(i) {
+    if (getTotalDebt() > 0 && inventory[i]) {
+        balance += applyCollectorTax(inventory[i].price);
+        inventory.splice(i, 1); saveStats(); renderProfileInv();
+        return;
+    }
+    origSellFromProfile5(i);
+};
+
+const origCollectCow5 = collectCow;
+collectCow = function() {
+    if (!cowActive) return;
+    if (getTotalDebt() > 0) {
+        cowActive = false;
+        const net = applyCollectorTax(cowWin);
+        balance += net; saveStats(); addTurnover(cowBet, cowWin > cowBet);
+        document.getElementById('cow-msg').innerText = '💰 Забрано ' + net.toFixed(2) + ' Д. (после удержания 50% коллекторами)!';
+        document.getElementById('cow-start-controls').style.display = 'block';
+        document.getElementById('cow-play-controls').style.display = 'none';
+        return;
+    }
+    origCollectCow5();
+};
