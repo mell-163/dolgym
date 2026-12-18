@@ -688,7 +688,7 @@ function sendDropToUpgrade() {
     const bonusBtn = document.querySelector('.bonus-mini-btn');
     if (bonusBtn) bonusBtn.style.display = 'none';
 
-    const nav = document.querySelector('.bottom-nav');
+        const nav = document.querySelector('.bottom-nav, .floating-nav, nav');
     if (nav && !document.getElementById('nav-bank')) {
         const bankBtn = document.createElement('button');
         bankBtn.id = 'nav-bank';
