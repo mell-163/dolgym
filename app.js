@@ -1491,3 +1491,66 @@ spinCase = function() {
         console.error(e);
     }
 };
+// ==========================================
+// КИРПИЧИК 11: УБИРАЕМ БЕСПЛАТНЫЙ КЕЙС + ВКЛАДКА «АДСКИЙ БАР»
+// ==========================================
+(function addHellBarAndCutFree() {
+    // 1. Вырезаем на пару дней все бесплатные кейсы (price === 0) и вкладку «Бесплатный»
+    for (let i = CASES_DATA.length - 1; i >= 0; i--) {
+        if (CASES_DATA[i].price === 0) {
+            CASES_DATA.splice(i, 1);
+        }
+    }
+    document.querySelectorAll('.filter-pills .pill').forEach(p => {
+        const txt = p.innerText.trim();
+        if (txt === 'Бесплатный' || txt === 'Бесплатные') p.remove();
+    });
+
+    // 2. Задаём веса выпадения для 3 кейсов «Адского Бара»
+    WEIGHTS_MAP['c_bar1'] = [
+        { id: 305, w: 35 }, // Champagne (130 Д.)
+        { id: 109, w: 35 }, // Spiced Wine NFT (450 Д.)
+        { id: 117, w: 20 }, // Berry Box NFT (950 Д.)
+        { id: 122, w: 10 }  // Potion NFT (1 900 Д.)
+    ];
+    WEIGHTS_MAP['c_bar2'] = [
+        { id: 117, w: 35 }, // Berry Box NFT (950 Д.)
+        { id: 122, w: 35 }, // Potion NFT (1 900 Д.)
+        { id: 127, w: 20 }, // Hex Pot NFT (3 400 Д.)
+        { id: 131, w: 7 },  // Love Potion NFT (6 200 Д.)
+        { id: 133, w: 3 }   // Magic Potion NFT (9 000 Д.)
+    ];
+    WEIGHTS_MAP['c_bar3'] = [
+        { id: 131, w: 40 }, // Love Potion NFT (6 200 Д.)
+        { id: 133, w: 32 }, // Magic Potion NFT (9 000 Д.)
+        { id: 136, w: 18 }, // Astral Shard NFT (14 000 Д.)
+        { id: 137, w: 7 },  // Eternal Rose NFT (25 000 Д.)
+        { id: 138, w: 3 }   // Diamond Ring NFT (45 000 Д.)
+    ];
+
+    // 3. Добавляем кнопку вкладки «Адский Бар» сразу после «Новогодний завоз»
+    const pills = document.querySelector('.filter-pills');
+    if (pills && !document.getElementById('pill-hell-bar')) {
+        const b = document.createElement('button');
+        b.id = 'pill-hell-bar';
+        b.className = 'pill';
+        b.dataset.isNew = '1';
+        b.innerText = 'Адский Бар';
+        b.onclick = function() { filterCases('bar_new', this); };
+        const nyBtn = document.getElementById('pill-ny-new');
+        if (nyBtn && nyBtn.nextSibling) pills.insertBefore(b, nyBtn.nextSibling);
+        else pills.appendChild(b);
+    }
+
+    // 4. Добавляем 3 кейса «Адского Бара»
+    const hellCases = [
+        { id: 'c_bar3', cat: 'bar_new', isNew: true, title: 'Hellspirytus', icon: '🏺', price: 10000, drops: [131,133,136,137,138] },
+        { id: 'c_bar2', cat: 'bar_new', isNew: true, title: 'Medium Drink', icon: '🥃', price: 2500, drops: [117,122,127,131,133] },
+        { id: 'c_bar1', cat: 'bar_new', isNew: true, title: 'Welcome to Bar', icon: '🍺', price: 600, drops: [305,109,117,122] }
+    ];
+    hellCases.forEach(hc => {
+        if (!CASES_DATA.some(c => c.id === hc.id)) CASES_DATA.unshift(hc);
+    });
+
+    if (typeof renderCases === 'function') renderCases('all');
+})();
