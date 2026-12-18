@@ -1448,3 +1448,46 @@ spinCase = function() {
 
     if (typeof renderCases === 'function') renderCases('all');
 })();
+// ==========================================
+// КИРПИЧИК 10: ФИКС ПОДСВЕТКИ ВКЛАДОК И ЗАЩИТА ОТ ЗАВИСАНИЯ РУЛЕТКИ
+// ==========================================
+// 1. При выходе из кейса назад возвращаем подсветку .active на вкладку «Все»
+const origCloseCase10 = closeCaseScreen;
+closeCaseScreen = function() {
+    origCloseCase10();
+    const pills = document.querySelectorAll('.filter-pills .pill');
+    pills.forEach(p => p.classList.remove('active'));
+    if (pills.length > 0) pills[0].classList.add('active');
+};
+
+// 2. Скрываем старый сломанный бесплатный кейс и защищаем рулетку от вечного isSpinning
+(function healBrokenFreeCase() {
+    // Прячем старый сломанный кейс за 0 Д. (если он не наш новый c_free_new)
+    for (let i = CASES_DATA.length - 1; i >= 0; i--) {
+        if (CASES_DATA[i].price === 0 && CASES_DATA[i].id !== 'c_free_new') {
+            CASES_DATA.splice(i, 1);
+        }
+    }
+    // Прячем старую кнопку фильтра «Бесплатные», оставляя только нашу новую «Бесплатный»
+    document.querySelectorAll('.filter-pills .pill').forEach(p => {
+        if (p.innerText.trim() === 'Бесплатные' && !p.dataset.isNew) {
+            p.style.display = 'none';
+        }
+    });
+    if (typeof renderCases === 'function') renderCases('all');
+})();
+
+// Страховка: если в любом кейсе выпал пустой предмет, не вешаем isSpinning навсегда
+const origSpinCase10 = spinCase;
+spinCase = function() {
+    if (!activeCase || !activeCase.drops || activeCase.drops.length === 0) {
+        isSpinning = false;
+        return alert('Этот кейс на техобслуживании!');
+    }
+    try {
+        origSpinCase10();
+    } catch (e) {
+        isSpinning = false;
+        console.error(e);
+    }
+};
