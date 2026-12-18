@@ -1383,7 +1383,7 @@ spinCase = function() {
     ];
     threeCases.forEach(tc => {
         const idx = CASES_DATA.findIndex(c => c.id === tc.id);
-        if (idx !== -1) CASES_DATA[idx] = tc;
+        if (idx !== -1) CASES_DATA.splice(idx, 1, tc);
         else CASES_DATA.unshift(tc);
     });
 
