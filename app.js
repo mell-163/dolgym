@@ -1145,3 +1145,194 @@ renderUpgradeUI = function() {
     });
     updateUpgWheel();
 };
+// ==========================================
+// КИРПИЧИК 8: ВКЛАДКА «КОПЕЙКИ» (БЕЗ УДАЛЕНИЯ СТАРЫХ)
+// ==========================================
+const WEIGHTS_MAP = {
+    'c_dev1': [{id:1,w:25},{id:2,w:25},{id:3,w:20},{id:4,w:15},{id:5,w:10},{id:101,w:5}],
+    'c_dev2': [{id:4,w:30},{id:5,w:28},{id:6,w:20},{id:8,w:14},{id:10,w:8}],
+    'c_dev3': [{id:8,w:30},{id:10,w:28},{id:11,w:20},{id:13,w:14},{id:15,w:8}]
+};
+
+(function addKopeikiTab() {
+    // 1. Помечаем все старые кейсы и старые кнопки вкладок как старые (для будущего скрытия одной строкой)
+    CASES_DATA.forEach(c => { if (!c.isNew) c.isOld = true; });
+    const pills = document.querySelector('.filter-pills');
+    if (pills) {
+        pills.querySelectorAll('.pill').forEach(p => {
+            if (p.innerText.trim() !== 'Все' && !p.dataset.isNew) p.classList.add('old-pill');
+        });
+    }
+
+    // 2. Добавляем подарки и кристаллы TON для раздела «Копейки»
+    const KOPEIKI_ITEMS = [
+        { id: 1, name: "1 Д. (TON)", icon: "💎", price: 1, bg: "#0284c7", isMoney: true },
+        { id: 2, name: "3 Д. (TON)", icon: "💎", price: 3, bg: "#0284c7", isMoney: true },
+        { id: 3, name: "5 Д. (TON)", icon: "💎", price: 5, bg: "#0284c7", isMoney: true },
+        { id: 4, name: "Heart", icon: "❤️", price: 12, bg: "#991b1b" },
+        { id: 5, name: "Teddy Bear", icon: "🧸", price: 17, bg: "#92400e" },
+        { id: 6, name: "Rose", icon: "🌹", price: 25, bg: "#9f1239" },
+        { id: 8, name: "Lol Pop", icon: "🍭", price: 45, bg: "#9d174d" },
+        { id: 10, name: "Bouquet", icon: "💐", price: 75, bg: "#be123c" },
+        { id: 11, name: "Rocket", icon: "🚀", price: 110, bg: "#1d4ed8" },
+        { id: 13, name: "Star Trophy", icon: "🏆", price: 180, bg: "#b45309" },
+        { id: 15, name: "Ring", icon: "💍", price: 320, bg: "#1e40af" }
+    ];
+    KOPEIKI_ITEMS.forEach(it => {
+        const ex = GIFTS.find(g => g.id === it.id);
+        if (ex) Object.assign(ex, it);
+        else GIFTS.push(it);
+    });
+
+    // 3. Вставляем кнопку вкладки «Копейки» сразу после «Все» (перед старыми вкладками)
+    if (pills && !document.getElementById('pill-cheap')) {
+        const b = document.createElement('button');
+        b.id = 'pill-cheap';
+        b.className = 'pill';
+        b.dataset.isNew = '1';
+        b.innerText = 'Копейки';
+        b.onclick = function() { filterCases('cheap_new', this); };
+        const allBtn = pills.querySelector('.pill');
+        if (allBtn && allBtn.nextSibling) pills.insertBefore(b, allBtn.nextSibling);
+        else pills.appendChild(b);
+    }
+
+    // 4. Добавляем 3 кейса в раздел «Копейки»
+    const kopeikiCases = [
+        { id: 'c_dev1', cat: 'cheap_new', isNew: true, title: 'Мелочь из кармана', icon: '🎒', price: 10, drops: [1, 2, 3, 4, 5, 101] },
+        { id: 'c_dev2', cat: 'cheap_new', isNew: true, title: 'Первый разгон', icon: '⚡️', price: 25, drops: [4, 5, 6, 8, 10] },
+        { id: 'c_dev3', cat: 'cheap_new', isNew: true, title: 'Уверенный старт', icon: '🚀', price: 75, drops: [8, 10, 11, 13, 15] }
+    ];
+    kopeikiCases.forEach(kc => {
+        if (!CASES_DATA.some(c => c.id === kc.id)) CASES_DATA.unshift(kc);
+    });
+
+    if (typeof renderCases === 'function') renderCases('all');
+})();
+
+// Подключаем веса выпадения для новых кейсов (не ломая старые)
+function pickDrop8(cObj) {
+    const wList = WEIGHTS_MAP[cObj.id];
+    if (!wList) {
+        const pool = cObj.drops.map(id => GIFTS.find(g => g.id === id)).filter(Boolean);
+        return pool.at(Math.floor(Math.random() * pool.length));
+    }
+    const sum = wList.reduce((a, d) => a + d.w, 0);
+    let r = Math.random() * sum;
+    for (const d of wList) {
+        if (r < d.w) return GIFTS.find(g => g.id === d.id);
+        r -= d.w;
+    }
+    return GIFTS.find(g => g.id === wList.at(0).id);
+}
+
+buildRouletteRows = function() {
+    const wrap = document.getElementById('roulettes-wrapper');
+    wrap.innerHTML = '';
+    for (let r = 0; r < caseMult; r++) {
+        const row = document.createElement('div');
+        row.className = 'roulette-row';
+        const pTop = document.createElement('div');
+        pTop.className = 'roulette-pointer-top';
+        pTop.innerText = '▼';
+        const strip = document.createElement('div');
+        strip.className = 'roulette-strip';
+        strip.id = 'strip-' + r;
+
+        for (let i = 0; i < 30; i++) {
+            const g = pickDrop8(activeCase);
+            const item = document.createElement('div');
+            item.className = 'r-item';
+            item.id = 'r-' + r + '-' + i;
+            item.style.background = g.bg + '44';
+            const sp = document.createElement('span');
+            sp.innerText = g.icon;
+            const sm = document.createElement('small');
+            sm.style.fontSize = '10px';
+            sm.style.color = '#cbd5e1';
+            sm.innerText = g.price + ' Д.';
+            item.appendChild(sp);
+            item.appendChild(sm);
+            strip.appendChild(item);
+        }
+
+        const pBot = document.createElement('div');
+        pBot.className = 'roulette-pointer-bot';
+        pBot.innerText = '▲';
+        row.appendChild(pTop);
+        row.appendChild(strip);
+        row.appendChild(pBot);
+        wrap.appendChild(row);
+    }
+};
+
+spinCase = function() {
+    if (isSpinning) return;
+    if (typeof getTotalDebt === 'function' && getTotalDebt() > 0 && activeCase && activeCase.price > 500) {
+        return alert('⛔️ Куда на VIP-кейсы с долгами (' + getTotalDebt() + ' Д.)? Для должников лимит строго до 500 Д.!');
+    }
+    const totalCost = activeCase.price * caseMult;
+    if (balance < totalCost) return alert('Не хватает Долгов (Д.)!');
+    balance -= totalCost; saveStats();
+    isSpinning = true;
+    document.getElementById('multi-drop-result').style.display = 'none';
+    buildRouletteRows();
+
+    lastWonBatch = new Array();
+    const dur = isTurbo ? 350 : 2800;
+
+    setTimeout(() => {
+        for (let r = 0; r < caseMult; r++) {
+            const winGift = pickDrop8(activeCase);
+            lastWonBatch.push(winGift);
+            const winSlot = document.getElementById('r-' + r + '-24');
+            winSlot.innerHTML = '';
+            const sp = document.createElement('span');
+            sp.innerText = winGift.icon;
+            const sm = document.createElement('small');
+            sm.style.fontSize = '10px';
+            sm.style.color = '#fff';
+            sm.style.fontWeight = 'bold';
+            sm.innerText = winGift.price + ' Д.';
+            winSlot.appendChild(sp);
+            winSlot.appendChild(sm);
+            winSlot.style.background = winGift.bg;
+            winSlot.classList.add('win-slot');
+
+            const strip = document.getElementById('strip-' + r);
+            strip.style.transition = 'transform ' + dur + 'ms cubic-bezier(0.1, 0.85, 0.2, 1)';
+            strip.style.transform = 'translateX(-' + (24 * 76 + 34) + 'px)';
+        }
+    }, 30);
+
+    setTimeout(() => {
+        isSpinning = false;
+        const totalWinVal = lastWonBatch.reduce((s, g) => s + g.price, 0);
+        addTurnover(totalCost, totalWinVal >= totalCost);
+        lastWonBatch.forEach(g => pushLive("Ты", g));
+
+        const wonList = document.getElementById('won-items-list');
+        wonList.innerHTML = '';
+        lastWonBatch.forEach(g => {
+            const card = document.createElement('div');
+            card.className = 'mini-item';
+            const ic = document.createElement('div');
+            ic.innerText = g.icon;
+            const b = document.createElement('b');
+            b.innerText = g.name;
+            const pr = document.createElement('div');
+            pr.style.color = '#fde047';
+            pr.innerText = g.price + ' Д.';
+            card.appendChild(ic);
+            card.appendChild(b);
+            card.appendChild(pr);
+            wonList.appendChild(card);
+        });
+
+        document.getElementById('sell-all-dolg').innerText = 'Продать в Д. (' + totalWinVal + ')';
+        document.getElementById('sell-all-stars').innerText = 'В ⭐️ (' + Math.round(totalWinVal * RATES.STARS.mult) + ')';
+        document.getElementById('sell-all-usd').innerText = 'В $ (' + (totalWinVal * RATES.USD.mult).toFixed(2) + ')';
+        document.getElementById('sell-all-ton').innerText = 'В 💎 (' + (totalWinVal * RATES.TON.mult).toFixed(3) + ')';
+        document.getElementById('multi-drop-result').style.display = 'block';
+    }, dur + 150);
+};
