@@ -1030,3 +1030,14 @@ collectCow = function() {
     }
     origCollectCow5();
 };
+// ==========================================
+// КИРПИЧИК 6: УДАЛЯЕМ КНОПКУ +100 ИЗ ШАПКИ
+// ==========================================
+(function removeHeaderBonusBtn() {
+    document.querySelectorAll('header button, .bonus-mini-btn').forEach(btn => {
+        if ((btn.getAttribute('onclick') || '').includes('quickBonus') || btn.classList.contains('bonus-mini-btn')) {
+            btn.remove();
+        }
+    });
+    quickBonus = function() {};
+})();
