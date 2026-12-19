@@ -1183,6 +1183,26 @@ function spinClockWheel() {
 // =========================================================================
 // ⏱⏱⏱ КОНЕЦ КИРПИЧИКА 13: ИГРА «ЦИФЕРБЛАТ» ⏱⏱⏱
 // =========================================================================
+// ==========================================
+// КИРПИЧИК 13.1: ПРИВЯЗКА ПЛИТКИ «ЦИФЕРБЛАТ» РЯДОМ С ИГРАМИ
+// ==========================================
+(function attachClockTileSmart() {
+    if (document.getElementById('tile-clock')) return;
+    const anyTile = document.querySelector('[onclick*="openGame"]');
+    if (anyTile && anyTile.parentElement) {
+        const tile = document.createElement('div');
+        tile.id = 'tile-clock';
+        tile.className = anyTile.className;
+        tile.style.background = 'linear-gradient(145deg, rgba(251,191,36,0.22), rgba(15,23,42,0.85))';
+        tile.style.border = '1px solid rgba(251,191,36,0.45)';
+        tile.onclick = function() { openGame('clock'); };
+        tile.innerHTML =
+            '<div class="online-pill"><span class="dot" style="background:#fbbf24;"></span> NEW</div>' +
+            '<div class="tile-emoji">⏱</div>' +
+            '<div class="tile-name">Циферблат</div>';
+        anyTile.parentElement.insertBefore(tile, anyTile);
+    }
+})();
 
 
 
